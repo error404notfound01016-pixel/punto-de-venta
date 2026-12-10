@@ -1,0 +1,20 @@
+import { cn } from '../lib/cn'
+
+type LoadingScreenProps = {
+  label?: string
+  className?: string
+}
+
+export function LoadingScreen({ label = 'Cargando…', className }: LoadingScreenProps) {
+  return (
+    <div className={cn('grid min-h-dvh place-items-center bg-paper p-6', className)} role="status" aria-live="polite">
+      <div className="flex flex-col items-center gap-4">
+        <span
+          className="size-10 animate-spin rounded-full border-[3px] border-brand/20 border-t-brand"
+          aria-hidden="true"
+        />
+        <p className="text-sm font-medium tracking-wide text-muted">{label}</p>
+      </div>
+    </div>
+  )
+}

@@ -1,0 +1,122 @@
+@import "tailwindcss";
+
+@theme {
+  --color-ink: #1c1915;
+  --color-muted: #6f675c;
+  --color-paper: #efeae1;
+  --color-card: #fffdf9;
+  --color-line: #e4dcd0;
+  --color-brand: #0e6b52;
+  --color-brand-dark: #0a5340;
+  --color-brand-soft: #e5f4ee;
+  --color-amber: #8a5a12;
+  --color-amber-soft: #fbf1dc;
+  --color-danger: #9d2c2c;
+  --color-danger-soft: #fdecec;
+  --color-cream: #f6f1e7;
+  --shadow-panel: 0 1px 2px rgb(28 25 21 / 0.05), 0 12px 32px rgb(28 25 21 / 0.06);
+  --font-sans: "Segoe UI", system-ui, sans-serif;
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+
+  body {
+    margin: 0;
+    background: var(--color-paper);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    font-synthesis: none;
+    text-rendering: optimizeLegibility;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  button {
+    cursor: pointer;
+  }
+
+  button:disabled {
+    cursor: not-allowed;
+  }
+}
+
+@media (max-width: 900px) {
+  html,
+  body,
+  #root {
+    height: auto;
+    min-height: 100%;
+  }
+}
+
+@media print {
+  @page {
+    size: 80mm auto;
+    margin: 0;
+  }
+
+  html,
+  body {
+    background: #fff !important;
+    color: #000 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    width: 80mm;
+  }
+
+  body * {
+    visibility: hidden;
+  }
+
+  .receipt,
+  .receipt * {
+    visibility: visible;
+  }
+
+  .receipt {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 72mm;
+    max-width: 72mm;
+    margin: 0 4mm;
+    padding: 2mm 0 8mm !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    background: #fff !important;
+    box-shadow: none !important;
+    color: #000 !important;
+    font-family: "Consolas", "Courier New", ui-monospace, monospace !important;
+    font-size: 12px !important;
+    line-height: 1.35 !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  .receipt header,
+  .receipt ul,
+  .receipt p,
+  .receipt li,
+  .receipt strong,
+  .receipt small,
+  .receipt span,
+  .receipt div {
+    color: #000 !important;
+    background: transparent !important;
+    border-color: #000 !important;
+  }
+
+  .receipt .receipt-void {
+    border: 1px solid #000 !important;
+    border-radius: 0 !important;
+    padding: 4px !important;
+  }
+
+  .no-print {
+    display: none !important;
+  }
+}

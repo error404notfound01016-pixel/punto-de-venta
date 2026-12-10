@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { DateRangeBar } from './DateRangeBar'
 import { ExportFormatButton } from './ExportFormatButton'
 import {
   exportDayItems,
@@ -8,6 +9,7 @@ import {
   exportShift,
 } from '../lib/export-reports'
 import type { ExportFormat } from '../lib/export-formats'
+import { presetDateRange, type DateRange, type DateRangePreset } from '../lib/date-range'
 import { formatDateTime, formatMoney } from '../lib/format'
 import { listShifts } from '../lib/shift-api'
 import type { CashShift } from '../lib/shift'
@@ -23,6 +25,8 @@ export function ReportsView() {
   const { current, isOpen } = useShift()
   const entitlements = useEntitlements()
   const canExport = entitlements.can('export')
+  const [range, setRange] = useState<DateRange>(() => presetDateRange('today'))
+  const [activePreset, setActivePreset] = useState<DateRangePreset | null>('today')
   const [shifts, setShifts] = useState<CashShift[]>([])
   const [selectedShiftId, setSelectedShiftId] = useState<string>('')
   const [notice, setNotice] = useState<string | null>(null)
@@ -79,9 +83,16 @@ export function ReportsView() {
       <div>
         <h1 className="text-xl font-bold tracking-tight">Exportar reportes</h1>
         <p className="max-w-[54ch] text-sm text-muted">
-          Elegí el formato al descargar: CSV, Excel o PDF.
+          Elegí el período y el formato al descargar: CSV, Excel o PDF.
         </p>
       </div>
+
+      <DateRangeBar
+        value={range}
+        activePreset={activePreset}
+        onChange={setRange}
+        onPresetChange={setActivePreset}
+      />
 
       {!canExport && (
         <p className="rounded-[10px] bg-amber-soft px-2.5 py-2 text-sm text-amber" role="status">
@@ -102,38 +113,38 @@ export function ReportsView() {
 
       <section className="grid grid-cols-1 gap-3 lg:grid-cols-2">
         <ExportCard
-          title="Tickets del día"
-          description="Un renglón por venta de hoy: total, pago, descuento y estado de sync."
+          title="Tickets"
+          description="Un renglón por venta del período: total, pago, descuento y estado de sync."
           onExport={(format) =>
             runExport(
-              (fmt) => exportDayTickets(sales, fmt),
+              (fmt) => exportDayTickets(sales, fmt, range),
               format,
-              'No hay tickets de hoy para exportar.',
-              (count) => `Se exportaron ${count} ticket${count === 1 ? '' : 's'} del día.`,
+              'No hay tickets en este período.',
+              (count) => `Se exportaron ${count} ticket${count === 1 ? '' : 's'}.`,
             )
           }
         />
         <ExportCard
-          title="Ítems del día"
-          description="Detalle de productos vendidos hoy (ticket, cantidad y precios)."
+          title="Ítems vendidos"
+          description="Detalle de productos vendidos en el período (ticket, cantidad y precios)."
           onExport={(format) =>
             runExport(
-              (fmt) => exportDayItems(sales, fmt),
+              (fmt) => exportDayItems(sales, fmt, range),
               format,
-              'No hay ítems de hoy para exportar.',
+              'No hay ítems en este período.',
               (count) => `Se exportaron ${count} línea${count === 1 ? '' : 's'} de ítems.`,
             )
           }
         />
         <ExportCard
-          title="Resumen del día"
+          title="Resumen"
           description="Totales, medios de pago, más vendidos y stock bajo en un solo archivo."
           onExport={(format) =>
             runExport(
-              (fmt) => exportDaySummary(sales, products, fmt),
+              (fmt) => exportDaySummary(sales, products, fmt, range),
               format,
-              'Resumen exportado (sin movimientos de hoy).',
-              () => 'Resumen del día exportado.',
+              'Resumen exportado (sin movimientos en el período).',
+              () => 'Resumen exportado.',
             )
           }
         />

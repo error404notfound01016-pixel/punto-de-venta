@@ -68,7 +68,7 @@ export function ReportsMenu({ active, current, showAudit = false, onSelect }: Re
               setOpen(false)
             }}
           >
-            Resumen del día
+            Resumen por fecha
           </MenuItem>
           <MenuItem
             active={current === 'reportes'}
@@ -77,7 +77,7 @@ export function ReportsMenu({ active, current, showAudit = false, onSelect }: Re
               setOpen(false)
             }}
           >
-            Exportar CSV
+            Exportar
           </MenuItem>
           {showAudit && (
             <MenuItem

@@ -1,5 +1,6 @@
 import { PAYMENT_METHODS, type PaymentMethod, type Product, type Sale } from '../types'
-import { isLowStock, isToday, roundMoney } from './format'
+import { filterSalesByRange, formatRangeLabel, presetDateRange, type DateRange } from './date-range'
+import { isLowStock, roundMoney } from './format'
 
 export type PaymentBreakdown = {
   method: PaymentMethod
@@ -28,25 +29,15 @@ export type DaySummary = {
   lowStock: Product[]
 }
 
-function todayLabel(now = new Date()): string {
-  return new Intl.DateTimeFormat('es-AR', {
-    weekday: 'long',
-    day: 'numeric',
-    month: 'long',
-  }).format(now)
-}
-
-export function buildDaySummary(
+export function buildSalesSummary(
   sales: Sale[],
   products: Product[],
-  now = new Date(),
+  range: DateRange,
 ): DaySummary {
-  const todaySales = sales.filter(
-    (sale) => sale.status !== 'voided' && isToday(sale.createdAt, now),
-  )
-  const ticketCount = todaySales.length
-  const salesTotal = roundMoney(todaySales.reduce((sum, sale) => sum + sale.total, 0))
-  const itemCount = todaySales.reduce(
+  const periodSales = filterSalesByRange(sales, range)
+  const ticketCount = periodSales.length
+  const salesTotal = roundMoney(periodSales.reduce((sum, sale) => sum + sale.total, 0))
+  const itemCount = periodSales.reduce(
     (sum, sale) => sum + sale.items.reduce((count, item) => count + item.quantity, 0),
     0,
   )
@@ -56,7 +47,7 @@ export function buildDaySummary(
   for (const method of PAYMENT_METHODS) {
     paymentMap.set(method.id, { count: 0, total: 0 })
   }
-  for (const sale of todaySales) {
+  for (const sale of periodSales) {
     const current = paymentMap.get(sale.paymentMethod) ?? { count: 0, total: 0 }
     current.count += 1
     current.total = roundMoney(current.total + sale.total)
@@ -75,7 +66,7 @@ export function buildDaySummary(
   }).filter((row) => row.count > 0 || salesTotal === 0)
 
   const productMap = new Map<string, TopProductRow>()
-  for (const sale of todaySales) {
+  for (const sale of periodSales) {
     for (const item of sale.items) {
       const key = item.productId || item.barcode
       const current = productMap.get(key) ?? {
@@ -101,7 +92,7 @@ export function buildDaySummary(
     .slice(0, 12)
 
   return {
-    dateLabel: todayLabel(now),
+    dateLabel: formatRangeLabel(range),
     ticketCount,
     itemCount,
     salesTotal,
@@ -110,4 +101,13 @@ export function buildDaySummary(
     topProducts,
     lowStock,
   }
+}
+
+/** Resumen del día calendario actual. */
+export function buildDaySummary(
+  sales: Sale[],
+  products: Product[],
+  now = new Date(),
+): DaySummary {
+  return buildSalesSummary(sales, products, presetDateRange('today', now))
 }

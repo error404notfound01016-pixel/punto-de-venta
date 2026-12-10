@@ -1,6 +1,8 @@
 import { useMemo, useState } from 'react'
+import { DateRangeBar } from './DateRangeBar'
 import { ExportFormatButton } from './ExportFormatButton'
-import { buildDaySummary } from '../lib/day-summary'
+import { buildSalesSummary } from '../lib/day-summary'
+import { presetDateRange, type DateRange, type DateRangePreset } from '../lib/date-range'
 import { exportDaySummary } from '../lib/export-reports'
 import { formatMoney, stockLabel } from '../lib/format'
 import { cn } from '../lib/cn'
@@ -12,14 +14,16 @@ export function DaySummaryView() {
   const { sales, products } = useStore()
   const entitlements = useEntitlements()
   const canExport = entitlements.can('export')
-  const summary = useMemo(() => buildDaySummary(sales, products), [sales, products])
+  const [range, setRange] = useState<DateRange>(() => presetDateRange('today'))
+  const [activePreset, setActivePreset] = useState<DateRangePreset | null>('today')
+  const summary = useMemo(() => buildSalesSummary(sales, products, range), [sales, products, range])
   const [notice, setNotice] = useState<string | null>(null)
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-auto">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="text-xl font-bold tracking-tight">Resumen del día</h1>
+          <h1 className="text-xl font-bold tracking-tight">Resumen</h1>
           <p className="text-sm capitalize text-muted">{summary.dateLabel}</p>
         </div>
         {canExport ? (
@@ -27,7 +31,7 @@ export function DaySummaryView() {
             label="Exportar"
             variant="ghost"
             onExport={(format) => {
-              exportDaySummary(sales, products, format)
+              exportDaySummary(sales, products, format, range)
               setNotice(
                 format === 'csv'
                   ? 'Resumen exportado en CSV.'
@@ -41,6 +45,14 @@ export function DaySummaryView() {
           <p className="text-sm text-muted">{entitlements.upgradeMessage('export')}</p>
         )}
       </div>
+
+      <DateRangeBar
+        value={range}
+        activePreset={activePreset}
+        onChange={setRange}
+        onPresetChange={setActivePreset}
+      />
+
       {notice && (
         <p className="rounded-[10px] bg-brand-soft px-2.5 py-2 text-brand-dark" role="status">
           {notice}
@@ -61,7 +73,7 @@ export function DaySummaryView() {
         <section className={panel('flex flex-col gap-3 p-4')}>
           <h2 className="font-bold">Por medio de pago</h2>
           {summary.payments.length === 0 ? (
-            <p className="text-sm text-muted">Todavía no hay cobros hoy.</p>
+            <p className="text-sm text-muted">No hay cobros en este período.</p>
           ) : (
             <ul className="flex flex-col gap-3">
               {summary.payments.map((row) => (
@@ -86,9 +98,9 @@ export function DaySummaryView() {
         </section>
 
         <section className={panel('flex flex-col gap-3 p-4')}>
-          <h2 className="font-bold">Más vendidos hoy</h2>
+          <h2 className="font-bold">Más vendidos</h2>
           {summary.topProducts.length === 0 ? (
-            <p className="text-sm text-muted">Cuando cobres, acá van a aparecer los productos top.</p>
+            <p className="text-sm text-muted">Cuando haya ventas en el período, acá van los top.</p>
           ) : (
             <ul className="flex flex-col gap-2">
               {summary.topProducts.map((row, index) => (
@@ -116,7 +128,7 @@ export function DaySummaryView() {
       <section className={panel('flex flex-col gap-3 p-4')}>
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <h2 className="font-bold">Stock bajo</h2>
-          <span className="text-xs text-muted">Según el umbral de cada producto</span>
+          <span className="text-xs text-muted">Según el umbral de cada producto (ahora)</span>
         </div>
         {summary.lowStock.length === 0 ? (
           <p className="text-sm text-muted">Ningún producto está en stock bajo ahora.</p>

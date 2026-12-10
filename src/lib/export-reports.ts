@@ -1,19 +1,28 @@
 import type { CashShift } from './shift'
-import { buildDaySummary } from './day-summary'
+import { buildSalesSummary } from './day-summary'
+import {
+  filterSalesByRange,
+  presetDateRange,
+  rangeStamp,
+  type DateRange,
+} from './date-range'
 import {
   downloadTable,
   reportStamp,
   type ExportFormat,
   type TableRows,
 } from './export-formats'
-import { formatDateTime, isToday, paymentLabel, ticketNumber } from './format'
+import { formatDateTime, paymentLabel, ticketNumber } from './format'
 import type { Product, Sale } from '../types'
 
-function todaySales(sales: Sale[], now = new Date()): Sale[] {
-  return sales.filter((sale) => sale.status !== 'voided' && isToday(sale.createdAt, now))
+function periodSales(sales: Sale[], range: DateRange): Sale[] {
+  return filterSalesByRange(sales, range).sort((a, b) => a.number - b.number)
 }
 
-function buildDayTicketsRows(sales: Sale[], now = new Date()): { rows: TableRows; count: number } {
+function buildPeriodTicketsRows(
+  sales: Sale[],
+  range: DateRange,
+): { rows: TableRows; count: number } {
   const rows: TableRows = [
     [
       'Ticket',
@@ -29,7 +38,7 @@ function buildDayTicketsRows(sales: Sale[], now = new Date()): { rows: TableRows
     ],
   ]
 
-  const list = todaySales(sales, now).sort((a, b) => a.number - b.number)
+  const list = periodSales(sales, range)
   for (const sale of list) {
     rows.push([
       ticketNumber(sale.number),
@@ -47,12 +56,15 @@ function buildDayTicketsRows(sales: Sale[], now = new Date()): { rows: TableRows
   return { rows, count: list.length }
 }
 
-function buildDayItemsRows(sales: Sale[], now = new Date()): { rows: TableRows; count: number } {
+function buildPeriodItemsRows(
+  sales: Sale[],
+  range: DateRange,
+): { rows: TableRows; count: number } {
   const rows: TableRows = [
     ['Ticket', 'Fecha', 'Producto', 'Codigo', 'Cantidad', 'Precio unit.', 'Subtotal linea'],
   ]
 
-  const list = todaySales(sales, now).sort((a, b) => a.number - b.number)
+  const list = periodSales(sales, range)
   let lineCount = 0
   for (const sale of list) {
     for (const item of sale.items) {
@@ -71,15 +83,15 @@ function buildDayItemsRows(sales: Sale[], now = new Date()): { rows: TableRows; 
   return { rows, count: lineCount }
 }
 
-function buildDaySummaryRows(
+function buildPeriodSummaryRows(
   sales: Sale[],
   products: Product[],
-  now = new Date(),
+  range: DateRange,
 ): { rows: TableRows; count: number } {
-  const summary = buildDaySummary(sales, products, now)
+  const summary = buildSalesSummary(sales, products, range)
   const rows: TableRows = [
     ['Concepto', 'Valor'],
-    ['Fecha', summary.dateLabel],
+    ['Periodo', summary.dateLabel],
     ['Tickets', summary.ticketCount],
     ['Articulos', summary.itemCount],
     ['Total cobrado', summary.salesTotal],
@@ -165,33 +177,47 @@ function buildShiftRows(
     ])
   }
 
-  const stamp = shift.closedAt
-    ? reportStamp(new Date(shift.closedAt))
-    : reportStamp()
+  const stamp = shift.closedAt ? reportStamp(new Date(shift.closedAt)) : reportStamp()
 
   return { rows, count: shiftSales.length, stamp }
+}
+
+function resolveRange(range?: DateRange, now = new Date()): DateRange {
+  return range ?? presetDateRange('today', now)
 }
 
 export function exportDayTickets(
   sales: Sale[],
   format: ExportFormat,
-  now = new Date(),
+  rangeOrNow?: DateRange | Date,
 ): number {
-  const { rows, count } = buildDayTicketsRows(sales, now)
+  const range =
+    rangeOrNow instanceof Date || rangeOrNow == null
+      ? resolveRange(undefined, rangeOrNow)
+      : rangeOrNow
+  const { rows, count } = buildPeriodTicketsRows(sales, range)
   downloadTable({
-    basename: `ventas-dia-${reportStamp(now)}`,
-    title: 'Tickets del día',
+    basename: `ventas-${rangeStamp(range)}`,
+    title: 'Tickets',
     rows,
     format,
   })
   return count
 }
 
-export function exportDayItems(sales: Sale[], format: ExportFormat, now = new Date()): number {
-  const { rows, count } = buildDayItemsRows(sales, now)
+export function exportDayItems(
+  sales: Sale[],
+  format: ExportFormat,
+  rangeOrNow?: DateRange | Date,
+): number {
+  const range =
+    rangeOrNow instanceof Date || rangeOrNow == null
+      ? resolveRange(undefined, rangeOrNow)
+      : rangeOrNow
+  const { rows, count } = buildPeriodItemsRows(sales, range)
   downloadTable({
-    basename: `items-dia-${reportStamp(now)}`,
-    title: 'Ítems del día',
+    basename: `items-${rangeStamp(range)}`,
+    title: 'Ítems vendidos',
     rows,
     format,
   })
@@ -202,12 +228,16 @@ export function exportDaySummary(
   sales: Sale[],
   products: Product[],
   format: ExportFormat,
-  now = new Date(),
+  rangeOrNow?: DateRange | Date,
 ): number {
-  const { rows, count } = buildDaySummaryRows(sales, products, now)
+  const range =
+    rangeOrNow instanceof Date || rangeOrNow == null
+      ? resolveRange(undefined, rangeOrNow)
+      : rangeOrNow
+  const { rows, count } = buildPeriodSummaryRows(sales, products, range)
   downloadTable({
-    basename: `resumen-dia-${reportStamp(now)}`,
-    title: 'Resumen del día',
+    basename: `resumen-${rangeStamp(range)}`,
+    title: 'Resumen de ventas',
     rows,
     format,
   })

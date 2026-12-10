@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { createMercadoPagoCheckout, formatProPriceLabel } from '../lib/billing'
 import { subscriptionReminderMessage } from '../lib/entitlements'
 import { btnGhost, btnPrimary, panel } from '../lib/ui'
 
@@ -19,16 +20,29 @@ export function RenewalReminderDialog({
   onLogout,
 }: RenewalReminderDialogProps) {
   const [busy, setBusy] = useState(false)
-  const [done, setDone] = useState(false)
+  const [error, setError] = useState<string | null>(null)
 
-  const mockRenew = () => {
+  const startRenew = async () => {
     if (busy) return
     setBusy(true)
-    window.setTimeout(() => {
+    setError(null)
+    try {
+      const result = await createMercadoPagoCheckout()
+      if (!result.ok) {
+        setError(result.error)
+        return
+      }
+      if (result.alreadyActive) {
+        onRenew()
+        if (!locked) onClose()
+        return
+      }
+      window.location.assign(result.checkoutUrl)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'No se pudo iniciar el pago')
+    } finally {
       setBusy(false)
-      setDone(true)
-      onRenew()
-    }, 900)
+    }
   }
 
   return (
@@ -41,49 +55,45 @@ export function RenewalReminderDialog({
           <p className="mt-1 text-sm text-muted">{subscriptionReminderMessage(daysLeft)}</p>
         </div>
 
-        {done ? (
-          <>
-            <p className="rounded-[10px] bg-brand-soft px-2.5 py-2 text-sm text-brand-dark" role="status">
-              Renovación mockeada. Cuando esté el pago online, acá se confirma de verdad.
-            </p>
-            {locked ? (
-              <button type="button" className={btnGhost()} onClick={() => onLogout?.()}>
-                Cerrar sesión
-              </button>
-            ) : (
-              <button type="button" className={btnPrimary()} onClick={onClose}>
-                Entendido
-              </button>
-            )}
-          </>
-        ) : (
-          <>
-            <p className="text-sm text-muted">
-              {locked
-                ? 'Para seguir usando el local tenés que renovar Pro. Mientras tanto no podés operar.'
-                : 'Renová ahora para no perder inventario, auditoría, exportes y usuarios ilimitados.'}
-            </p>
-            <div className="flex gap-2">
-              {locked ? (
-                <button
-                  type="button"
-                  className={btnGhost('flex-1')}
-                  disabled={busy}
-                  onClick={() => onLogout?.()}
-                >
-                  Cerrar sesión
-                </button>
-              ) : (
-                <button type="button" className={btnGhost('flex-1')} disabled={busy} onClick={onClose}>
-                  Más tarde
-                </button>
-              )}
-              <button type="button" className={btnPrimary('flex-1')} disabled={busy} onClick={mockRenew}>
-                {busy ? 'Renovando…' : 'Renovar'}
-              </button>
-            </div>
-          </>
+        <p className="text-sm text-muted">
+          {locked
+            ? 'Para seguir usando el local tenés que renovar Pro. Mientras tanto no podés operar.'
+            : 'Renová ahora para no perder inventario, auditoría, exportes y usuarios ilimitados.'}
+        </p>
+        <p className="text-sm text-muted">
+          <strong className="text-ink">Pro</strong> · {formatProPriceLabel()}
+        </p>
+
+        {error && (
+          <p className="rounded-[10px] bg-amber-soft px-2.5 py-2 text-sm text-amber" role="alert">
+            {error}
+          </p>
         )}
+
+        <div className="flex gap-2">
+          {locked ? (
+            <button
+              type="button"
+              className={btnGhost('flex-1')}
+              disabled={busy}
+              onClick={() => onLogout?.()}
+            >
+              Cerrar sesión
+            </button>
+          ) : (
+            <button type="button" className={btnGhost('flex-1')} disabled={busy} onClick={onClose}>
+              Más tarde
+            </button>
+          )}
+          <button
+            type="button"
+            className={btnPrimary('flex-1')}
+            disabled={busy}
+            onClick={() => void startRenew()}
+          >
+            {busy ? 'Redirigiendo…' : 'Renovar con Mercado Pago'}
+          </button>
+        </div>
       </div>
     </div>
   )

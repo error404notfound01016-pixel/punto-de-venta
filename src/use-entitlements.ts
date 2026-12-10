@@ -31,6 +31,7 @@ export function useEntitlements() {
     trialEndsAt: value.trialEndsAt,
     trialDaysLeft: trialDaysLeft(value.trialEndsAt),
     subscriptionEndsAt: value.subscriptionEndsAt,
+    subscriptionStatus: value.subscriptionStatus,
     subscriptionDaysLeft,
     subscriptionExpired,
     sellBlockedMessage: subscriptionExpired ? SUBSCRIPTION_EXPIRED_SELL_MESSAGE : null,

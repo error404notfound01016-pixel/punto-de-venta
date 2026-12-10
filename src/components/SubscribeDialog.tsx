@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { createMercadoPagoCheckout, formatProPriceLabel } from '../lib/billing'
 import { btnGhost, btnPrimary, panel } from '../lib/ui'
 import { useEntitlements } from '../use-entitlements'
 
@@ -9,15 +10,30 @@ type SubscribeDialogProps = {
 export function SubscribeDialog({ onClose }: SubscribeDialogProps) {
   const entitlements = useEntitlements()
   const [busy, setBusy] = useState(false)
-  const [done, setDone] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const [info, setInfo] = useState<string | null>(null)
 
-  const mockSubscribe = () => {
+  const startCheckout = async () => {
     if (busy) return
     setBusy(true)
-    window.setTimeout(() => {
+    setError(null)
+    setInfo(null)
+    try {
+      const result = await createMercadoPagoCheckout()
+      if (!result.ok) {
+        setError(result.error)
+        return
+      }
+      if (result.alreadyActive) {
+        setInfo(result.message)
+        return
+      }
+      window.location.assign(result.checkoutUrl)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'No se pudo iniciar el pago')
+    } finally {
       setBusy(false)
-      setDone(true)
-    }, 900)
+    }
   }
 
   return (
@@ -34,43 +50,43 @@ export function SubscribeDialog({ onClose }: SubscribeDialogProps) {
           </p>
         </div>
 
-        {done ? (
-          <>
-            <p className="rounded-[10px] bg-brand-soft px-2.5 py-2 text-sm text-brand-dark" role="status">
-              Suscripción mockeada. Cuando esté Mercado Pago, acá se confirma el pago real.
-            </p>
-            <button type="button" className={btnPrimary()} onClick={onClose}>
-              Entendido
-            </button>
-          </>
-        ) : (
-          <>
-            <ul className="rounded-2xl border border-line bg-paper px-3.5 py-3 text-sm text-ink">
-              <li className="py-1">Usuarios ilimitados</li>
-              <li className="border-t border-line py-1">Inventario físico</li>
-              <li className="border-t border-line py-1">Auditoría</li>
-              <li className="border-t border-line py-1">Exportes CSV / Excel / PDF</li>
-            </ul>
+        <ul className="rounded-2xl border border-line bg-paper px-3.5 py-3 text-sm text-ink">
+          <li className="py-1">Usuarios ilimitados</li>
+          <li className="border-t border-line py-1">Inventario físico</li>
+          <li className="border-t border-line py-1">Auditoría</li>
+          <li className="border-t border-line py-1">Exportes CSV / Excel / PDF</li>
+        </ul>
 
-            <p className="text-sm text-muted">
-              <strong className="text-ink">Pro</strong> · mock $9.990 / mes
-            </p>
+        <p className="text-sm text-muted">
+          <strong className="text-ink">Pro</strong> · {formatProPriceLabel()}
+        </p>
 
-            <div className="flex gap-2">
-              <button type="button" className={btnGhost('flex-1')} disabled={busy} onClick={onClose}>
-                Ahora no
-              </button>
-              <button
-                type="button"
-                className={btnPrimary('flex-1')}
-                disabled={busy}
-                onClick={mockSubscribe}
-              >
-                {busy ? 'Procesando…' : 'Suscribirme'}
-              </button>
-            </div>
-          </>
+        {error && (
+          <p className="rounded-[10px] bg-amber-soft px-2.5 py-2 text-sm text-amber" role="alert">
+            {error}
+          </p>
         )}
+        {info && (
+          <p className="rounded-[10px] bg-brand-soft px-2.5 py-2 text-sm text-brand-dark" role="status">
+            {info}
+          </p>
+        )}
+
+        <div className="flex gap-2">
+          <button type="button" className={btnGhost('flex-1')} disabled={busy} onClick={onClose}>
+            {info ? 'Cerrar' : 'Ahora no'}
+          </button>
+          {!info && (
+            <button
+              type="button"
+              className={btnPrimary('flex-1')}
+              disabled={busy}
+              onClick={() => void startCheckout()}
+            >
+              {busy ? 'Redirigiendo…' : 'Pagar con Mercado Pago'}
+            </button>
+          )}
+        </div>
       </div>
     </div>
   )

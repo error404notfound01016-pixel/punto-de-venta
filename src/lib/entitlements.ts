@@ -6,6 +6,7 @@ export type BusinessEntitlements = {
   status: PlanStatus
   trialEndsAt: string | null
   subscriptionEndsAt: string | null
+  subscriptionStatus: string | null
   staffLimit: number | null
   features: Record<EntitlementFeature, boolean>
 }
@@ -14,6 +15,7 @@ export const DEFAULT_ENTITLEMENTS: BusinessEntitlements = {
   status: 'free',
   trialEndsAt: null,
   subscriptionEndsAt: null,
+  subscriptionStatus: null,
   staffLimit: 2,
   features: {
     inventory: false,
@@ -43,6 +45,12 @@ export function normalizeEntitlements(raw: unknown): BusinessEntitlements {
       : typeof value.subscriptionEndsAt === 'string'
         ? value.subscriptionEndsAt
         : null
+  const subscriptionStatus =
+    typeof value.subscription_status === 'string'
+      ? value.subscription_status
+      : typeof value.subscriptionStatus === 'string'
+        ? value.subscriptionStatus
+        : null
   const staffLimit =
     typeof value.staff_limit === 'number' && Number.isFinite(value.staff_limit)
       ? Math.trunc(value.staff_limit)
@@ -67,6 +75,7 @@ export function normalizeEntitlements(raw: unknown): BusinessEntitlements {
     status,
     trialEndsAt,
     subscriptionEndsAt,
+    subscriptionStatus,
     staffLimit: pro ? null : staffLimit ?? 2,
     features: {
       inventory: feature('inventory'),

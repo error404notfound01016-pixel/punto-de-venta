@@ -9,6 +9,12 @@ export type Database = {
           code: string
           name: string
           email: string | null
+          plan?: string
+          trial_ends_at?: string | null
+          subscription_ends_at?: string | null
+          subscription_status?: string | null
+          mp_preapproval_id?: string | null
+          plan_updated_at?: string | null
           created_at: string
         }
         Insert: {
@@ -16,6 +22,12 @@ export type Database = {
           code: string
           name: string
           email?: string | null
+          plan?: string
+          trial_ends_at?: string | null
+          subscription_ends_at?: string | null
+          subscription_status?: string | null
+          mp_preapproval_id?: string | null
+          plan_updated_at?: string | null
           created_at?: string
         }
         Update: {
@@ -23,7 +35,85 @@ export type Database = {
           code?: string
           name?: string
           email?: string | null
+          plan?: string
+          trial_ends_at?: string | null
+          subscription_ends_at?: string | null
+          subscription_status?: string | null
+          mp_preapproval_id?: string | null
+          plan_updated_at?: string | null
           created_at?: string
+        }
+        Relationships: []
+      }
+      billing_subscriptions: {
+        Row: {
+          id: string
+          business_id: string
+          mp_preapproval_id: string | null
+          mp_plan_id: string | null
+          status: string
+          payer_email: string | null
+          external_reference: string
+          checkout_url: string | null
+          current_period_ends_at: string | null
+          last_payment_at: string | null
+          raw: Json
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          business_id: string
+          mp_preapproval_id?: string | null
+          mp_plan_id?: string | null
+          status?: string
+          payer_email?: string | null
+          external_reference: string
+          checkout_url?: string | null
+          current_period_ends_at?: string | null
+          last_payment_at?: string | null
+          raw?: Json
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          business_id?: string
+          mp_preapproval_id?: string | null
+          mp_plan_id?: string | null
+          status?: string
+          payer_email?: string | null
+          external_reference?: string
+          checkout_url?: string | null
+          current_period_ends_at?: string | null
+          last_payment_at?: string | null
+          raw?: Json
+          created_at?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      billing_events: {
+        Row: {
+          id: string
+          mp_event_id: string
+          topic: string
+          payload: Json
+          processed_at: string
+        }
+        Insert: {
+          id?: string
+          mp_event_id: string
+          topic: string
+          payload?: Json
+          processed_at?: string
+        }
+        Update: {
+          id?: string
+          mp_event_id?: string
+          topic?: string
+          payload?: Json
+          processed_at?: string
         }
         Relationships: []
       }
@@ -478,6 +568,10 @@ export type Database = {
         Args: {
           p_data: Json
         }
+        Returns: Json
+      }
+      get_billing_status: {
+        Args: Record<string, never>
         Returns: Json
       }
       get_business_recovery_email: {

@@ -65,6 +65,8 @@ function Shell() {
   const [renewalOpen, setRenewalOpen] = useState(false)
   // "Más tarde" solo vale en esta sesión: al volver a loguear se muestra de nuevo.
   const [renewalDismissed, setRenewalDismissed] = useState(false)
+  const [billingReturnNotice, setBillingReturnNotice] = useState<string | null>(null)
+  const refreshAuth = auth.refresh
 
   const cashShiftsEnabled = settings.cashShiftsEnabled
   const canTurnos = cashShiftsEnabled && canAccess('turnos')
@@ -93,6 +95,67 @@ function Shell() {
     if (!shellReady) return
     if (showRenewalReminder || subscriptionExpired) setRenewalOpen(true)
   }, [shellReady, showRenewalReminder, subscriptionExpired])
+
+  useEffect(() => {
+    if (!shellReady) return
+    const params = new URLSearchParams(window.location.search)
+    if (params.get('billing') !== 'return') return
+
+    let cancelled = false
+    setBillingReturnNotice('Estamos confirmando el pago con Mercado Pago…')
+
+    const clearBillingParam = () => {
+      const nextParams = new URLSearchParams(window.location.search)
+      nextParams.delete('billing')
+      const next = nextParams.toString()
+      const url = `${window.location.pathname}${next ? `?${next}` : ''}${window.location.hash}`
+      window.history.replaceState({}, '', url)
+    }
+
+    const poll = async () => {
+      for (let attempt = 0; attempt < 5; attempt += 1) {
+        try {
+          await refreshAuth()
+        } catch {
+          // ignore; reintentamos
+        }
+        if (cancelled) return
+        await new Promise((resolve) => window.setTimeout(resolve, 900))
+        if (cancelled) return
+      }
+      if (cancelled) return
+      clearBillingParam()
+      setBillingReturnNotice((current) =>
+        current?.startsWith('Pago confirmado')
+          ? current
+          : 'Si ya pagaste, la activación puede tardar unos segundos. Revisá Configuración → Plan.',
+      )
+      window.setTimeout(() => {
+        if (!cancelled) setBillingReturnNotice(null)
+      }, 8000)
+    }
+
+    void poll()
+    return () => {
+      cancelled = true
+    }
+  }, [shellReady, refreshAuth])
+
+  useEffect(() => {
+    if (!billingReturnNotice?.startsWith('Estamos confirmando')) return
+    if (!entitlements.isPro || subscriptionExpired) return
+    const nextParams = new URLSearchParams(window.location.search)
+    nextParams.delete('billing')
+    const next = nextParams.toString()
+    window.history.replaceState(
+      {},
+      '',
+      `${window.location.pathname}${next ? `?${next}` : ''}${window.location.hash}`,
+    )
+    setBillingReturnNotice('Pago confirmado. Ya tenés Pro.')
+    const timeoutId = window.setTimeout(() => setBillingReturnNotice(null), 5000)
+    return () => window.clearTimeout(timeoutId)
+  }, [billingReturnNotice, entitlements.isPro, subscriptionExpired])
 
   useEffect(() => {
     if (screen === 'caja' && !canAccess('caja')) {
@@ -291,6 +354,14 @@ function Shell() {
           Salir
         </button>
       </header>
+      {billingReturnNotice && (
+        <div
+          className="border-b border-brand/30 bg-brand-soft px-4 py-2 text-sm text-brand-dark"
+          role="status"
+        >
+          {billingReturnNotice}
+        </div>
+      )}
       {(store.isOffline || store.pendingCount > 0) && (
         <div className="flex flex-wrap items-center gap-2 border-b border-amber/30 bg-amber-soft px-4 py-2 text-sm text-amber">
           <span className="min-w-0 flex-1">

@@ -1,8 +1,15 @@
-import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react'
 import { useAuth } from '../auth-context'
 import { cn } from '../lib/cn'
 import { getBusinessRecoveryEmail, updateBusinessRecoveryEmail } from '../lib/auth-api'
 import { isValidEmail, normalizeEmailInput } from '../lib/auth'
+import {
+  createMercadoPagoCheckout,
+  fetchBillingStatus,
+  formatProPriceLabel,
+  subscriptionStatusLabel,
+  type BillingStatus,
+} from '../lib/billing'
 import { subscriptionEndsSummary } from '../lib/entitlements'
 import { formatDate } from '../lib/format'
 import {
@@ -71,10 +78,31 @@ export function SettingsView() {
   const [emailLoading, setEmailLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [saved, setSaved] = useState(false)
+  const [billing, setBilling] = useState<BillingStatus | null>(null)
+  const [billingLoading, setBillingLoading] = useState(false)
+  const [billingBusy, setBillingBusy] = useState(false)
   const settingsDirty = JSON.stringify(draft) !== JSON.stringify(settings)
   const emailDirty =
     isAdmin && normalizeEmailInput(recoveryEmail) !== normalizeEmailInput(savedRecoveryEmail)
   const dirty = settingsDirty || emailDirty
+
+  const refreshBilling = useCallback(async () => {
+    if (!isAdmin) return
+    setBillingLoading(true)
+    try {
+      setBilling(await fetchBillingStatus())
+    } catch (err) {
+      setBilling(null)
+      setError(err instanceof Error ? err.message : 'No se pudo cargar el estado de facturación')
+    } finally {
+      setBillingLoading(false)
+    }
+  }, [isAdmin])
+
+  useEffect(() => {
+    if (section !== 'plan' || !isAdmin) return
+    void refreshBilling()
+  }, [section, isAdmin, refreshBilling])
 
   useEffect(() => {
     if (!visibleSections.some((item) => item.id === section)) {
@@ -440,6 +468,18 @@ export function SettingsView() {
                     )}
                   </>
                 )}
+                <p className="mt-3 text-sm text-muted">
+                  Mercado Pago:{' '}
+                  <strong className="text-ink">
+                    {billingLoading
+                      ? 'Cargando…'
+                      : subscriptionStatusLabel(
+                          billing?.subscriptionStatus ?? entitlements.subscriptionStatus,
+                        )}
+                  </strong>
+                  {billing?.latest?.payerEmail ? ` · ${billing.latest.payerEmail}` : null}
+                </p>
+                <p className="mt-1 text-sm text-muted">Pro · {formatProPriceLabel()}</p>
               </div>
 
               <div className="grid gap-3 sm:grid-cols-2">
@@ -462,12 +502,62 @@ export function SettingsView() {
                 </div>
               </div>
 
-              {!entitlements.hasProAccess && (
-                <p className="rounded-[10px] bg-amber-soft px-2.5 py-2 text-sm text-amber" role="status">
-                  El pago online llega pronto. Por ahora el upgrade a Pro se habilita a mano en el
-                  servidor (`plan = &apos;pro&apos;`).
-                </p>
+              {(!entitlements.isPro ||
+                entitlements.subscriptionExpired ||
+                (entitlements.subscriptionDaysLeft != null &&
+                  entitlements.subscriptionDaysLeft <= 1) ||
+                billing?.subscriptionStatus === 'pending' ||
+                billing?.subscriptionStatus === 'cancelled' ||
+                billing?.subscriptionStatus === 'paused') && (
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    className={btnPrimary()}
+                    disabled={billingBusy}
+                    onClick={() => {
+                      void (async () => {
+                        setBillingBusy(true)
+                        setError(null)
+                        try {
+                          const result = await createMercadoPagoCheckout()
+                          if (!result.ok) {
+                            setError(result.error)
+                            return
+                          }
+                          if (result.alreadyActive) {
+                            await refreshBilling()
+                            return
+                          }
+                          window.location.assign(result.checkoutUrl)
+                        } catch (err) {
+                          setError(err instanceof Error ? err.message : 'No se pudo iniciar el pago')
+                        } finally {
+                          setBillingBusy(false)
+                        }
+                      })()
+                    }}
+                  >
+                    {billingBusy
+                      ? 'Redirigiendo…'
+                      : entitlements.isPro
+                        ? 'Renovar con Mercado Pago'
+                        : 'Suscribirme con Mercado Pago'}
+                  </button>
+                  <button
+                    type="button"
+                    className={btnGhost()}
+                    disabled={billingLoading || billingBusy}
+                    onClick={() => void refreshBilling()}
+                  >
+                    Actualizar estado
+                  </button>
+                </div>
               )}
+
+              <p className="text-xs text-muted">
+                Necesitás un email de recuperación en General para facturar. La cancelación se gestiona
+                en Mercado Pago; acá se refleja por webhook.
+              </p>
             </SettingsBlock>
           )}
 

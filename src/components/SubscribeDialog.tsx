@@ -46,7 +46,7 @@ export function SubscribeDialog({ onClose }: SubscribeDialogProps) {
               ? entitlements.trialDaysLeft === 0
                 ? 'Tu prueba termina hoy. Suscribite para no perder inventario, auditoría y exportes.'
                 : `Te quedan ${entitlements.trialDaysLeft} día${entitlements.trialDaysLeft === 1 ? '' : 's'} de prueba.`
-              : 'En Free tenés lo esencial. Pro desbloquea el resto del local.'}
+              : 'Durante la prueba tenés Pro completo. Suscribite para no perder el acceso al vencer.'}
           </p>
         </div>
 

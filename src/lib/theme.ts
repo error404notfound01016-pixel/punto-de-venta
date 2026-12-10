@@ -33,23 +33,43 @@ export const THEME_FIELDS: { key: ThemeColorKey; label: string; hint: string }[]
 ]
 
 export const DEFAULT_THEME: ThemeColors = {
-  ink: '#1c1915',
-  muted: '#6f675c',
-  paper: '#efeae1',
-  card: '#fffdf9',
-  line: '#e4dcd0',
-  brand: '#0e6b52',
-  brandDark: '#0a5340',
-  brandSoft: '#e5f4ee',
-  amber: '#8a5a12',
-  amberSoft: '#fbf1dc',
-  danger: '#9d2c2c',
-  dangerSoft: '#fdecec',
-  cream: '#f6f1e7',
+  ink: '#0c1a1f',
+  muted: '#5a6f78',
+  paper: '#f4f8f9',
+  card: '#ffffff',
+  line: '#d5e0e4',
+  brand: '#0d7377',
+  brandDark: '#095456',
+  brandSoft: '#d4f0f1',
+  amber: '#b45309',
+  amberSoft: '#fef3c7',
+  danger: '#b91c1c',
+  dangerSoft: '#fee2e2',
+  cream: '#e8f4f5',
 }
 
 export const THEME_PRESETS: { id: string; label: string; theme: ThemeColors }[] = [
-  { id: 'clasico', label: 'Clásico', theme: DEFAULT_THEME },
+  { id: 'niva', label: 'Niva', theme: DEFAULT_THEME },
+  {
+    id: 'clasico',
+    label: 'Clásico',
+    theme: {
+      ink: '#1c1915',
+      muted: '#6f675c',
+      paper: '#efeae1',
+      card: '#fffdf9',
+      line: '#e4dcd0',
+      brand: '#0e6b52',
+      brandDark: '#0a5340',
+      brandSoft: '#e5f4ee',
+      amber: '#8a5a12',
+      amberSoft: '#fbf1dc',
+      danger: '#9d2c2c',
+      dangerSoft: '#fdecec',
+      cream: '#f6f1e7',
+    },
+  },
+
   {
     id: 'oceano',
     label: 'Océano',

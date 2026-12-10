@@ -1,21 +1,22 @@
 @import "tailwindcss";
 
 @theme {
-  --color-ink: #1c1915;
-  --color-muted: #6f675c;
-  --color-paper: #efeae1;
-  --color-card: #fffdf9;
-  --color-line: #e4dcd0;
-  --color-brand: #0e6b52;
-  --color-brand-dark: #0a5340;
-  --color-brand-soft: #e5f4ee;
-  --color-amber: #8a5a12;
-  --color-amber-soft: #fbf1dc;
-  --color-danger: #9d2c2c;
-  --color-danger-soft: #fdecec;
-  --color-cream: #f6f1e7;
-  --shadow-panel: 0 1px 2px rgb(28 25 21 / 0.05), 0 12px 32px rgb(28 25 21 / 0.06);
-  --font-sans: "Segoe UI", system-ui, sans-serif;
+  --color-ink: #0c1a1f;
+  --color-muted: #5a6f78;
+  --color-paper: #f4f8f9;
+  --color-card: #ffffff;
+  --color-line: #d5e0e4;
+  --color-brand: #0d7377;
+  --color-brand-dark: #095456;
+  --color-brand-soft: #d4f0f1;
+  --color-amber: #b45309;
+  --color-amber-soft: #fef3c7;
+  --color-danger: #b91c1c;
+  --color-danger-soft: #fee2e2;
+  --color-cream: #e8f4f5;
+  --shadow-panel: 0 1px 2px rgb(12 26 31 / 0.05), 0 12px 32px rgb(12 26 31 / 0.06);
+  --font-sans: "DM Sans", "Segoe UI", system-ui, sans-serif;
+  --font-display: "Fraunces", Georgia, "Times New Roman", serif;
 }
 
 @keyframes toast-in {
@@ -26,6 +27,97 @@
   to {
     opacity: 1;
     transform: translateY(0);
+  }
+}
+
+@keyframes land-rise {
+  from {
+    opacity: 0;
+    transform: translateY(18px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes land-float {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-10px);
+  }
+}
+
+@keyframes land-tile {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes land-sheen {
+  0% {
+    background-position: 0% 50%;
+  }
+  50% {
+    background-position: 100% 50%;
+  }
+  100% {
+    background-position: 0% 50%;
+  }
+}
+
+.landing-hero-bg {
+  background:
+    radial-gradient(ellipse 80% 60% at 70% 40%, rgb(13 115 119 / 0.55), transparent 55%),
+    radial-gradient(ellipse 50% 40% at 15% 80%, rgb(9 84 86 / 0.45), transparent 50%),
+    linear-gradient(160deg, #0c1a1f 0%, #095456 48%, #0d7377 100%);
+  background-size: 100% 100%, 100% 100%, 200% 200%;
+  animation: land-sheen 14s ease-in-out infinite;
+}
+
+.landing-cta-bg {
+  background: linear-gradient(135deg, #095456 0%, #0d7377 55%, #0c1a1f 100%);
+}
+
+.landing-hero-copy {
+  animation: land-rise 0.7s ease-out both;
+}
+
+.landing-pos-frame {
+  animation: land-float 7s ease-in-out infinite;
+}
+
+.landing-pos-glow {
+  background: radial-gradient(circle at 50% 30%, rgb(212 240 241 / 0.35), transparent 65%);
+}
+
+.landing-pos-tile {
+  animation: land-tile 0.55s ease-out both;
+}
+
+.landing-reveal {
+  animation: land-rise 0.65s ease-out both;
+}
+
+.landing-plan-pro {
+  box-shadow: 0 18px 48px rgb(13 115 119 / 0.28);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .landing-hero-bg,
+  .landing-hero-copy,
+  .landing-pos-frame,
+  .landing-pos-tile,
+  .landing-reveal {
+    animation: none !important;
   }
 }
 

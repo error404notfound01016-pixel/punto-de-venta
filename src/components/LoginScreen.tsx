@@ -13,14 +13,20 @@ import {
   type StaffUser,
 } from '../lib/auth'
 import { listStaffForLogin, requestStaffPinReset, resolveBusiness } from '../lib/auth-api'
+import { wantsCreateBusiness } from '../lib/app-route'
+import { APP_NAME, APP_TAGLINE } from '../lib/brand'
 import { btnGhost, btnPrimary, chip, fieldInput, fieldLabel, panel } from '../lib/ui'
 import { CreateBusinessScreen } from './CreateBusinessScreen'
 
 type Step = 'code' | 'user' | 'pin' | 'create'
 
-export function LoginScreen() {
+type LoginScreenProps = {
+  onBackToLanding?: () => void
+}
+
+export function LoginScreen({ onBackToLanding }: LoginScreenProps) {
   const { login, busy, error: authError, refresh } = useAuth()
-  const [step, setStep] = useState<Step>('code')
+  const [step, setStep] = useState<Step>(() => (wantsCreateBusiness() ? 'create' : 'code'))
   const [codeInput, setCodeInput] = useState(() => loadRememberedBusinessCode())
   const [business, setBusiness] = useState<BusinessInfo | null>(null)
   const [staffList, setStaffList] = useState<StaffUser[]>([])
@@ -43,6 +49,10 @@ export function LoginScreen() {
     return (
       <CreateBusinessScreen
         onCancel={() => {
+          if (wantsCreateBusiness() && onBackToLanding) {
+            onBackToLanding()
+            return
+          }
           setStep('code')
           setError(null)
           setInfo(null)
@@ -206,8 +216,18 @@ export function LoginScreen() {
       <div className="grid min-h-dvh place-items-center bg-paper p-4">
         <form className={panel('flex w-full max-w-[440px] flex-col gap-4 p-6')} onSubmit={(e) => void submitCode(e)}>
           <div>
-            <p className="text-xs font-bold tracking-[0.12em] text-muted uppercase">Punto de venta</p>
-            <h1 className="mt-1 text-2xl font-bold tracking-tight">Código del negocio</h1>
+            {onBackToLanding && (
+              <button
+                type="button"
+                className="mb-3 text-sm font-semibold text-brand hover:underline"
+                onClick={onBackToLanding}
+              >
+                ← Volver
+              </button>
+            )}
+            <p className="font-display text-3xl font-bold tracking-tight text-brand">{APP_NAME}</p>
+            <p className="mt-1 text-sm text-muted">{APP_TAGLINE}</p>
+            <h1 className="mt-5 text-2xl font-bold tracking-tight">Código del negocio</h1>
             <p className="mt-1 text-sm text-muted">Ingresá el código de tu local para ver los usuarios.</p>
           </div>
 

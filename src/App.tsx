@@ -4,6 +4,7 @@ import { AuthProvider } from './auth-provider'
 import { ChangePinDialog } from './components/ChangePinDialog'
 import { CloseShiftDialog } from './components/CloseShiftDialog'
 import { DaySummaryView } from './components/DaySummaryView'
+import { LandingPage } from './components/LandingPage'
 import { LoginScreen } from './components/LoginScreen'
 import { OpenShiftDialog } from './components/OpenShiftDialog'
 import { PosView } from './components/PosView'
@@ -19,6 +20,7 @@ import { SettingsGearButton, SettingsView } from './components/SettingsView'
 import { LoadingScreen } from './components/LoadingScreen'
 import { SetupScreen } from './components/SetupScreen'
 import { ShiftsView } from './components/ShiftsView'
+import { goToPublicRoute, parsePublicRoute, type PublicRoute } from './lib/app-route'
 import { cn } from './lib/cn'
 import { roleLabel } from './lib/auth'
 import { parseBillingReturnSearch, syncMercadoPagoSubscription } from './lib/billing'
@@ -73,9 +75,10 @@ function Shell() {
   const canTurnos = cashShiftsEnabled && canAccess('turnos')
   const canInventario = canAccess('inventario')
   const canAudit = auth.isAdmin && entitlements.can('audit')
+  const accessExpired = entitlements.subscriptionExpired
   const needsPaidPlan = !entitlements.isPro
   const subscriptionDaysLeft = entitlements.subscriptionDaysLeft
-  const subscriptionExpired = entitlements.subscriptionExpired
+  const trialDaysLeft = entitlements.trialDaysLeft
   const subscriptionEndsToday =
     entitlements.isPro && subscriptionDaysLeft != null && subscriptionDaysLeft === 0
   const subscriptionDueSoon =
@@ -83,20 +86,36 @@ function Shell() {
     subscriptionDaysLeft != null &&
     subscriptionDaysLeft >= 0 &&
     subscriptionDaysLeft <= 1
+  const trialDueSoon =
+    entitlements.isTrial && trialDaysLeft != null && trialDaysLeft >= 0 && trialDaysLeft <= 1
   const showRenewalReminder =
     Boolean(auth.business?.id) &&
-    (subscriptionExpired || (subscriptionDueSoon && !renewalDismissed))
+    (accessExpired || ((subscriptionDueSoon || trialDueSoon) && !renewalDismissed))
   const shellReady = store.status === 'ready' && settingsStatus === 'ready'
   const reportsActive = screen === 'hoy' || screen === 'reportes' || screen === 'auditoria'
-  const proChipAlert = subscriptionExpired || subscriptionEndsToday
+  const proChipAlert = accessExpired || subscriptionEndsToday
+  const renewalKind = entitlements.isTrial || (accessExpired && !entitlements.subscriptionEndsAt)
+    ? 'trial'
+    : 'subscription'
+  const renewalDaysLeft = accessExpired
+    ? -1
+    : renewalKind === 'trial'
+      ? (trialDaysLeft ?? 0)
+      : (subscriptionDaysLeft ?? 0)
   const proChipTitle =
-    subscriptionEndsSummary(entitlements.subscriptionEndsAt, formatDate) ?? 'Plan Pro'
+    entitlements.isTrial
+      ? trialDaysLeft == null
+        ? 'Prueba Pro'
+        : trialDaysLeft === 0
+          ? 'La prueba termina hoy'
+          : `Prueba · ${trialDaysLeft}d`
+      : (subscriptionEndsSummary(entitlements.subscriptionEndsAt, formatDate) ?? 'Plan Pro')
 
   useEffect(() => {
     if (!shellReady) return
     if (billingReturnNotice) return
-    if (showRenewalReminder || subscriptionExpired) setRenewalOpen(true)
-  }, [shellReady, showRenewalReminder, subscriptionExpired, billingReturnNotice])
+    if (showRenewalReminder || accessExpired) setRenewalOpen(true)
+  }, [shellReady, showRenewalReminder, accessExpired, billingReturnNotice])
 
   useEffect(() => {
     if (!shellReady) return
@@ -165,13 +184,13 @@ function Shell() {
 
   useEffect(() => {
     if (!billingReturnNotice?.startsWith('Estamos confirmando')) return
-    if (!entitlements.isPro || subscriptionExpired) return
+    if (!entitlements.isPro || accessExpired) return
     setRenewalOpen(false)
     setRenewalDismissed(true)
     setBillingReturnNotice('Pago confirmado. Ya tenés Pro.')
     const timeoutId = window.setTimeout(() => setBillingReturnNotice(null), 5000)
     return () => window.clearTimeout(timeoutId)
-  }, [billingReturnNotice, entitlements.isPro, subscriptionExpired])
+  }, [billingReturnNotice, entitlements.isPro, accessExpired])
 
   useEffect(() => {
     if (screen === 'caja' && !canAccess('caja')) {
@@ -248,16 +267,21 @@ function Shell() {
             <button
               type="button"
               className="shrink-0 rounded-full border border-cream/15 bg-white/5 px-2.5 py-1 text-[11px] font-medium tracking-wide text-cream/70 transition-colors hover:bg-white/10 hover:text-cream"
-              title="Ver planes y suscribirse"
-              onClick={() => setSubscribing(true)}
+              title={accessExpired ? 'Suscribite para seguir usando el local' : 'Ver planes y suscribirse'}
+              onClick={() => {
+                if (accessExpired) setRenewalOpen(true)
+                else setSubscribing(true)
+              }}
             >
-              {entitlements.isTrial
-                ? entitlements.trialDaysLeft == null
-                  ? 'Prueba'
-                  : entitlements.trialDaysLeft === 0
-                    ? 'Prueba · hoy'
-                    : `Prueba · ${entitlements.trialDaysLeft}d`
-                : entitlements.statusLabel}
+              {accessExpired
+                ? 'Vencido'
+                : entitlements.isTrial
+                  ? trialDaysLeft == null
+                    ? 'Prueba'
+                    : trialDaysLeft === 0
+                      ? 'Prueba · hoy'
+                      : `Prueba · ${trialDaysLeft}d`
+                  : entitlements.statusLabel}
             </button>
           ) : proChipAlert ? (
             <button
@@ -265,7 +289,7 @@ function Shell() {
               className="relative shrink-0 rounded-full border border-cream/15 bg-white/5 px-2.5 py-1 text-[11px] font-medium tracking-wide text-cream/70 transition-colors hover:bg-white/10 hover:text-cream"
               title={proChipTitle}
               aria-label={
-                subscriptionExpired
+                accessExpired
                   ? 'Suscripción Pro vencida. Abrir renovación'
                   : 'Suscripción Pro vence hoy. Abrir renovación'
               }
@@ -419,26 +443,26 @@ function Shell() {
         <CloseShiftDialog shift={shift.current} onClose={() => setClosing(false)} />
       )}
       {changingPin && <ChangePinDialog onClose={() => setChangingPin(false)} />}
-      {subscribing && needsPaidPlan && <SubscribeDialog onClose={() => setSubscribing(false)} />}
-      {(renewalOpen || subscriptionExpired) &&
-        entitlements.isPro &&
-        subscriptionDaysLeft != null &&
-        subscriptionDaysLeft <= 1 && (
-          <RenewalReminderDialog
-            daysLeft={subscriptionDaysLeft}
-            locked={subscriptionExpired}
-            onClose={() => {
-              if (subscriptionExpired) return
-              setRenewalDismissed(true)
-              setRenewalOpen(false)
-            }}
-            onRenew={() => {
-              if (subscriptionExpired) return
-              setRenewalDismissed(true)
-            }}
-            onLogout={() => void auth.logout()}
-          />
-        )}
+      {subscribing && needsPaidPlan && !accessExpired && (
+        <SubscribeDialog onClose={() => setSubscribing(false)} />
+      )}
+      {(renewalOpen || accessExpired) && (accessExpired || subscriptionDueSoon || trialDueSoon) && (
+        <RenewalReminderDialog
+          daysLeft={renewalDaysLeft}
+          kind={renewalKind}
+          locked={accessExpired}
+          onClose={() => {
+            if (accessExpired) return
+            setRenewalDismissed(true)
+            setRenewalOpen(false)
+          }}
+          onRenew={() => {
+            if (accessExpired) return
+            setRenewalDismissed(true)
+          }}
+          onLogout={() => void auth.logout()}
+        />
+      )}
     </div>
   )
 }
@@ -481,6 +505,13 @@ function AuthenticatedApp() {
 
 function AuthGate() {
   const auth = useAuth()
+  const [publicRoute, setPublicRoute] = useState<PublicRoute>(() => parsePublicRoute())
+
+  useEffect(() => {
+    const sync = () => setPublicRoute(parsePublicRoute())
+    window.addEventListener('popstate', sync)
+    return () => window.removeEventListener('popstate', sync)
+  }, [])
 
   if (auth.status === 'missing-config' || auth.status === 'needs-migration' || auth.status === 'error') {
     return <SetupScreen authMode={auth.status} authError={auth.error} onRetry={() => void auth.refresh()} />
@@ -491,7 +522,24 @@ function AuthGate() {
   }
 
   if (auth.status === 'needs-login') {
-    return <LoginScreen />
+    if (publicRoute === 'landing') {
+      return (
+        <LandingPage
+          onEnter={(options) => {
+            goToPublicRoute('app', options)
+            setPublicRoute('app')
+          }}
+        />
+      )
+    }
+    return (
+      <LoginScreen
+        onBackToLanding={() => {
+          goToPublicRoute('landing')
+          setPublicRoute('landing')
+        }}
+      />
+    )
   }
 
   return <AuthenticatedApp />

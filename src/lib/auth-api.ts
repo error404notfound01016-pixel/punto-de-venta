@@ -47,7 +47,12 @@ function friendlyAuthError(error: { message?: string } | null | undefined, fallb
   if (message.includes('Ya existe un negocio')) return 'Ya existe un negocio con ese código'
   if (message.includes('código del negocio')) return clean
   if (message.includes('al menos un administrador')) return 'Tiene que quedar al menos un administrador activo'
-  if (message.includes('plan Pro') || message.includes('plan Free') || message.includes('usuarios activos')) {
+  if (
+    message.includes('plan Pro') ||
+    message.includes('acceso actual') ||
+    message.includes('usuarios ilimitados') ||
+    message.includes('usuarios activos')
+  ) {
     return clean
   }
   if (message.includes('Usuario no encontrado')) return 'Usuario no encontrado'

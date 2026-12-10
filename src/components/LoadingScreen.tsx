@@ -1,3 +1,4 @@
+import { APP_NAME } from '../lib/brand'
 import { cn } from '../lib/cn'
 
 type LoadingScreenProps = {
@@ -9,6 +10,7 @@ export function LoadingScreen({ label = 'Cargando…', className }: LoadingScree
   return (
     <div className={cn('grid min-h-dvh place-items-center bg-paper p-6', className)} role="status" aria-live="polite">
       <div className="flex flex-col items-center gap-4">
+        <p className="font-display text-2xl font-bold tracking-tight text-brand">{APP_NAME}</p>
         <span
           className="size-10 animate-spin rounded-full border-[3px] border-brand/20 border-t-brand"
           aria-hidden="true"

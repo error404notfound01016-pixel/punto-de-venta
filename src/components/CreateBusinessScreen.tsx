@@ -8,6 +8,7 @@ import {
   normalizeEmailInput,
   normalizePin,
 } from '../lib/auth'
+import { APP_NAME } from '../lib/brand'
 import { btnGhost, btnPrimary, fieldInput, fieldLabel, panel } from '../lib/ui'
 
 type CreateBusinessScreenProps = {
@@ -71,8 +72,8 @@ export function CreateBusinessScreen({ onCancel }: CreateBusinessScreenProps) {
     <div className="grid min-h-dvh place-items-center bg-paper p-4">
       <form className={panel('flex w-full max-w-[440px] flex-col gap-4 p-6')} onSubmit={submit}>
         <div>
-          <p className="text-xs font-bold tracking-[0.12em] text-muted uppercase">Nuevo negocio</p>
-          <h1 className="mt-1 text-2xl font-bold tracking-tight">Crear negocio</h1>
+          <p className="font-display text-2xl font-bold tracking-tight text-brand">{APP_NAME}</p>
+          <h1 className="mt-3 text-2xl font-bold tracking-tight">Crear negocio</h1>
           <p className="mt-1 text-sm text-muted">
             Elegí un código único, el nombre del local y el administrador con contraseña (4 a 32
             caracteres). El email es opcional y sirve para recuperarla.

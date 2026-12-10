@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react'
 import { useAuth } from '../auth-context'
+import { DEFAULT_BUSINESS_NAME, DEFAULT_BUSINESS_TAGLINE } from '../lib/brand'
 import { cn } from '../lib/cn'
 import { getBusinessRecoveryEmail, updateBusinessRecoveryEmail } from '../lib/auth-api'
 import { isValidEmail, normalizeEmailInput } from '../lib/auth'
@@ -49,7 +50,7 @@ type SettingsSection =
 
 const SECTIONS: { id: SettingsSection; label: string; description: string; adminOnly?: boolean }[] = [
   { id: 'general', label: 'General', description: 'Nombre y datos del negocio' },
-  { id: 'plan', label: 'Plan', description: 'Free, prueba y Pro', adminOnly: true },
+  { id: 'plan', label: 'Plan', description: 'Prueba y Pro', adminOnly: true },
   { id: 'caja', label: 'Caja', description: 'Comportamiento del mostrador' },
   { id: 'pagos', label: 'Pagos', description: 'Medios de cobro habilitados' },
   { id: 'productos', label: 'Productos', description: 'Catálogo y stock' },
@@ -403,7 +404,7 @@ export function SettingsView() {
                   value={draft.tagline}
                   onChange={(event) => patchDraft({ tagline: event.target.value })}
                   maxLength={80}
-                  placeholder="Punto de venta"
+                  placeholder={DEFAULT_BUSINESS_TAGLINE}
                   className={fieldInput()}
                 />
               </label>
@@ -454,9 +455,9 @@ export function SettingsView() {
                       : `Quedan ${entitlements.trialDaysLeft} día${entitlements.trialDaysLeft === 1 ? '' : 's'} de prueba.`}
                   </p>
                 )}
-                {entitlements.status === 'free' && (
+                {entitlements.isExpired && (
                   <p className="mt-1 text-sm text-muted">
-                    Plan Free: hasta 2 usuarios. Inventario, auditoría y exportes son Pro.
+                    Tu acceso venció. Suscribite a Pro para volver a cobrar y usar el local.
                   </p>
                 )}
                 {entitlements.isPro && (
@@ -487,19 +488,20 @@ export function SettingsView() {
 
               <div className="grid gap-3 sm:grid-cols-2">
                 <div className="rounded-2xl border border-line bg-white px-3.5 py-3">
-                  <strong className="text-sm">Free</strong>
+                  <strong className="text-sm">Prueba Pro</strong>
                   <ul className="mt-2 list-disc space-y-1 pl-4 text-xs text-muted">
-                    <li>Caja, productos, ventas, turnos</li>
-                    <li>Anular, descuentos, ajuste de stock</li>
-                    <li>Hasta 2 usuarios activos</li>
+                    <li>14 días con acceso completo</li>
+                    <li>Caja, inventario, auditoría y exportes</li>
+                    <li>Usuarios ilimitados durante la prueba</li>
+                    <li>Al terminar, hay que suscribirse a Pro</li>
                   </ul>
                 </div>
                 <div className="rounded-2xl border border-brand/30 bg-brand-soft px-3.5 py-3">
                   <strong className="text-sm text-brand-dark">Pro</strong>
                   <ul className="mt-2 list-disc space-y-1 pl-4 text-xs text-brand-dark/80">
+                    <li>Todo el local sin límites de prueba</li>
                     <li>Usuarios ilimitados</li>
-                    <li>Inventario físico</li>
-                    <li>Auditoría</li>
+                    <li>Inventario físico y auditoría</li>
                     <li>Exportes CSV / Excel / PDF</li>
                   </ul>
                 </div>
@@ -736,7 +738,7 @@ export function SettingsView() {
                 <span>
                   <span className="block text-sm">Imprimir ticket al cobrar</span>
                   <span className="mt-0.5 block text-xs text-muted">
-                    Abre el diálogo de impresión (formato térmico 80 mm). En Ventas siempre podés
+                    Abre el diálogo de impresión (formato térmico 80 mm). En el historial siempre podés
                     reimprimir.
                   </span>
                 </span>
@@ -984,8 +986,8 @@ export function SettingsView() {
                   </span>
                 </div>
                 <div className="mt-3 rounded-xl bg-ink px-3.5 py-2.5 text-cream">
-                  <strong className="block text-sm">{draft.businessName || 'Ventas'}</strong>
-                  <span className="text-xs text-cream/70">{draft.tagline || 'Punto de venta'}</span>
+                  <strong className="block text-sm">{draft.businessName || DEFAULT_BUSINESS_NAME}</strong>
+                  <span className="text-xs text-cream/70">{draft.tagline || DEFAULT_BUSINESS_TAGLINE}</span>
                 </div>
               </div>
 

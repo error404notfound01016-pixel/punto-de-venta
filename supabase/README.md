@@ -108,7 +108,7 @@ Ejecutá `migrations/023_mercadopago_billing.sql`.
 
 ### 5.6 Checklist sandbox
 
-1. Negocio Free/Trial con email de recuperación cargado.
+1. Negocio en Trial (o Pro) con email de recuperación cargado.
 2. Admin → Suscribirme → redirect a MP → pagar con usuario de prueba.
 3. Volver a `?billing=return` → la app refresca; Pro debe activarse cuando llega el webhook.
 4. Renovar desde el modal de vencimiento.

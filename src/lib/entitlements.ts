@@ -1,4 +1,4 @@
-export type PlanStatus = 'trial' | 'pro' | 'free'
+export type PlanStatus = 'trial' | 'pro' | 'expired'
 
 export type EntitlementFeature = 'inventory' | 'audit' | 'export' | 'unlimited_staff'
 
@@ -12,11 +12,11 @@ export type BusinessEntitlements = {
 }
 
 export const DEFAULT_ENTITLEMENTS: BusinessEntitlements = {
-  status: 'free',
+  status: 'expired',
   trialEndsAt: null,
   subscriptionEndsAt: null,
   subscriptionStatus: null,
-  staffLimit: 2,
+  staffLimit: null,
   features: {
     inventory: false,
     audit: false,
@@ -25,14 +25,19 @@ export const DEFAULT_ENTITLEMENTS: BusinessEntitlements = {
   },
 }
 
+function normalizePlanStatus(raw: unknown): PlanStatus {
+  if (raw === 'trial' || raw === 'pro' || raw === 'expired') return raw
+  // Compat: backends viejos devolvían 'free' como tier limitado.
+  if (raw === 'free') return 'expired'
+  return 'expired'
+}
+
 export function normalizeEntitlements(raw: unknown): BusinessEntitlements {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
     return { ...DEFAULT_ENTITLEMENTS, features: { ...DEFAULT_ENTITLEMENTS.features } }
   }
   const value = raw as Record<string, unknown>
-  const statusRaw = value.status
-  const status: PlanStatus =
-    statusRaw === 'trial' || statusRaw === 'pro' || statusRaw === 'free' ? statusRaw : 'free'
+  const status = normalizePlanStatus(value.status)
   const trialEndsAt =
     typeof value.trial_ends_at === 'string'
       ? value.trial_ends_at
@@ -51,14 +56,12 @@ export function normalizeEntitlements(raw: unknown): BusinessEntitlements {
       : typeof value.subscriptionStatus === 'string'
         ? value.subscriptionStatus
         : null
-  const staffLimit =
+  const staffLimitRaw =
     typeof value.staff_limit === 'number' && Number.isFinite(value.staff_limit)
       ? Math.trunc(value.staff_limit)
       : typeof value.staffLimit === 'number' && Number.isFinite(value.staffLimit)
         ? Math.trunc(value.staffLimit)
-        : status === 'free'
-          ? 2
-          : null
+        : null
 
   const featuresRaw =
     value.features && typeof value.features === 'object' && !Array.isArray(value.features)
@@ -76,7 +79,7 @@ export function normalizeEntitlements(raw: unknown): BusinessEntitlements {
     trialEndsAt,
     subscriptionEndsAt,
     subscriptionStatus,
-    staffLimit: pro ? null : staffLimit ?? 2,
+    staffLimit: pro ? null : staffLimitRaw,
     features: {
       inventory: feature('inventory'),
       audit: feature('audit'),
@@ -89,7 +92,7 @@ export function normalizeEntitlements(raw: unknown): BusinessEntitlements {
 export function planStatusLabel(status: PlanStatus): string {
   if (status === 'trial') return 'Prueba Pro'
   if (status === 'pro') return 'Pro'
-  return 'Free'
+  return 'Vencido'
 }
 
 /** Días de calendario hasta la fecha (0 = hoy, 1 = mañana). */
@@ -117,19 +120,27 @@ export function trialDaysLeft(trialEndsAt: string | null, now = new Date()): num
 }
 
 export const SUBSCRIPTION_EXPIRED_SELL_MESSAGE =
-  'Tu suscripción Pro venció. Renová para seguir cobrando.'
+  'Tu prueba o suscripción Pro venció. Suscribite para seguir cobrando.'
 
+/** Acceso operativo cortado: trial terminado o Pro vencido. */
 export function isSubscriptionExpired(
   status: PlanStatus,
   subscriptionEndsAt: string | null,
   now = new Date(),
 ): boolean {
+  if (status === 'expired') return true
   if (status !== 'pro') return false
   const days = calendarDaysUntil(subscriptionEndsAt, now)
   return days != null && days < 0
 }
 
-export function subscriptionReminderMessage(daysLeft: number): string {
+export function subscriptionReminderMessage(daysLeft: number, kind: 'trial' | 'subscription' = 'subscription'): string {
+  if (kind === 'trial') {
+    if (daysLeft < 0) return 'Tu prueba Pro ya terminó.'
+    if (daysLeft === 0) return 'Hoy termina tu prueba Pro.'
+    if (daysLeft === 1) return 'Mañana termina tu prueba Pro.'
+    return `En ${daysLeft} días termina tu prueba Pro.`
+  }
   if (daysLeft < 0) return 'Tu suscripción Pro ya venció.'
   if (daysLeft === 0) return 'Hoy vence tu suscripción Pro.'
   if (daysLeft === 1) return 'Mañana vence tu suscripción Pro.'
@@ -159,8 +170,8 @@ export function proUpgradeMessage(feature?: EntitlementFeature): string {
     case 'export':
       return 'Los exportes son del plan Pro.'
     case 'unlimited_staff':
-      return 'En Free podés tener hasta 2 usuarios activos. Pasá a Pro para agregar más.'
+      return 'Suscribite a Pro para seguir administrando el equipo con acceso completo.'
     default:
-      return 'Esa función es del plan Pro.'
+      return 'Esa función es del plan Pro. Suscribite para continuar.'
   }
 }

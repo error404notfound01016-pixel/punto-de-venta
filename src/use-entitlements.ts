@@ -16,9 +16,10 @@ export function useEntitlements() {
   const status = value.status
   const isPro = status === 'pro'
   const isTrial = status === 'trial'
+  const isExpired = status === 'expired' || isSubscriptionExpired(status, value.subscriptionEndsAt)
   const hasProAccess = isPro || isTrial
   const subscriptionDaysLeft = calendarDaysUntil(value.subscriptionEndsAt)
-  const subscriptionExpired = isSubscriptionExpired(status, value.subscriptionEndsAt)
+  const subscriptionExpired = isExpired
 
   return {
     entitlements: value,
@@ -26,6 +27,7 @@ export function useEntitlements() {
     statusLabel: planStatusLabel(status),
     isPro,
     isTrial,
+    isExpired,
     hasProAccess,
     staffLimit: value.staffLimit,
     trialEndsAt: value.trialEndsAt,

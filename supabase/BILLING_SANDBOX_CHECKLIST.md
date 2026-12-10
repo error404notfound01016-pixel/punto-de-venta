@@ -12,7 +12,8 @@ Usá este listado cuando tengas `MP_ACCESS_TOKEN` de prueba y las Edge Functions
 
 ## Flujos
 
-- [ ] Free/Trial → Suscribirme → redirect MP → pago test → return `?billing=return`
+- [ ] Trial → Suscribirme → redirect MP → pago test → return `?billing=return`
+- [ ] Trial vencido → cobro bloqueado hasta suscribirse (sin plan Free)
 - [ ] Webhook activa `plan=pro` y `subscription_ends_at` (no solo el return)
 - [ ] Reenviar el mismo webhook → `billing_events` idempotente (`duplicate`)
 - [ ] Modal de vencimiento / Pro! → Renovar con Mercado Pago

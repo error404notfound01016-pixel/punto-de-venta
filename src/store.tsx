@@ -79,7 +79,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const { business, entitlements } = useAuth()
   const businessId = business?.id ?? null
   const subscriptionExpired = isSubscriptionExpired(
-    entitlements?.status ?? 'free',
+    entitlements?.status ?? 'expired',
     entitlements?.subscriptionEndsAt ?? null,
   )
   const [status, setStatus] = useState<StoreStatus>(() => (isSupabaseConfigured ? 'loading' : 'missing-config'))

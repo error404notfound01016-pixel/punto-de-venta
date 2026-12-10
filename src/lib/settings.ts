@@ -1,4 +1,5 @@
 import { PAYMENT_METHODS, type PaymentMethod } from '../types'
+import { DEFAULT_BUSINESS_NAME, DEFAULT_BUSINESS_TAGLINE } from './brand'
 import { DEFAULT_THEME, normalizeTheme, type ThemeColors } from './theme'
 
 export type CashierPermissions = {
@@ -68,8 +69,8 @@ export type PosSettings = {
 }
 
 export const DEFAULT_SETTINGS: PosSettings = {
-  businessName: 'Ventas',
-  tagline: 'Punto de venta',
+  businessName: DEFAULT_BUSINESS_NAME,
+  tagline: DEFAULT_BUSINESS_TAGLINE,
   lowStockThreshold: 5,
   receiptFooter: 'Comprobante interno, no fiscal',
   enabledPayments: PAYMENT_METHODS.map((method) => method.id),

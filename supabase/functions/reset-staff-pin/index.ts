@@ -100,7 +100,7 @@ Deno.serve(async (req) => {
     return jsonResponse({ ok: false, error: "No se pudo preparar el reset de PIN" }, 500)
   }
 
-  const subject = `Contraseña nueva — ${payload.business_name ?? "Ventas"}`
+  const subject = `Contraseña nueva — ${payload.business_name ?? "NivaPOS"}`
   const text = [
     `Hola ${payload.staff_name ?? ""},`.trim(),
     "",

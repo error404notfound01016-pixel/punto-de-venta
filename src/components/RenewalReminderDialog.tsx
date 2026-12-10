@@ -5,6 +5,7 @@ import { btnGhost, btnPrimary, panel } from '../lib/ui'
 
 type RenewalReminderDialogProps = {
   daysLeft: number
+  kind?: 'trial' | 'subscription'
   /** When true, app is locked: only Renovar or Cerrar sesión. */
   locked?: boolean
   onClose: () => void
@@ -14,6 +15,7 @@ type RenewalReminderDialogProps = {
 
 export function RenewalReminderDialog({
   daysLeft,
+  kind = 'subscription',
   locked = false,
   onClose,
   onRenew,
@@ -21,6 +23,7 @@ export function RenewalReminderDialog({
 }: RenewalReminderDialogProps) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const isTrial = kind === 'trial'
 
   const startRenew = async () => {
     if (busy) return
@@ -50,15 +53,23 @@ export function RenewalReminderDialog({
       <div className={panel('flex w-full max-w-[400px] flex-col gap-4 p-5')}>
         <div>
           <h2 className="text-lg font-bold tracking-tight">
-            {locked ? 'Suscripción vencida' : 'Renovación Pro'}
+            {locked
+              ? isTrial
+                ? 'Prueba finalizada'
+                : 'Suscripción vencida'
+              : isTrial
+                ? 'Tu prueba termina pronto'
+                : 'Renovación Pro'}
           </h2>
-          <p className="mt-1 text-sm text-muted">{subscriptionReminderMessage(daysLeft)}</p>
+          <p className="mt-1 text-sm text-muted">{subscriptionReminderMessage(daysLeft, kind)}</p>
         </div>
 
         <p className="text-sm text-muted">
           {locked
-            ? 'Para seguir usando el local tenés que renovar Pro. Mientras tanto no podés operar.'
-            : 'Renová ahora para no perder inventario, auditoría, exportes y usuarios ilimitados.'}
+            ? 'Para seguir usando el local tenés que activar Pro. Mientras tanto no podés cobrar.'
+            : isTrial
+              ? 'Suscribite ahora para no perder el acceso cuando termine la prueba.'
+              : 'Renová ahora para no perder el acceso al local.'}
         </p>
         <p className="text-sm text-muted">
           <strong className="text-ink">Pro</strong> · {formatProPriceLabel()}
@@ -91,7 +102,7 @@ export function RenewalReminderDialog({
             disabled={busy}
             onClick={() => void startRenew()}
           >
-            {busy ? 'Redirigiendo…' : 'Renovar con Mercado Pago'}
+            {busy ? 'Redirigiendo…' : locked || isTrial ? 'Suscribirme con Mercado Pago' : 'Renovar con Mercado Pago'}
           </button>
         </div>
       </div>

@@ -1,5 +1,5 @@
 import { formatProPriceLabel } from '../lib/billing'
-import { APP_NAME, APP_TAGLINE, BRAND_FAMILY, TRIAL_DAYS } from '../lib/brand'
+import { APP_NAME, APP_TAGLINE, BRAND_FAMILY_MARK, TRIAL_DAYS } from '../lib/brand'
 import { goToPublicRoute } from '../lib/app-route'
 import { btnGhost, btnPrimary } from '../lib/ui'
 
@@ -179,8 +179,8 @@ export function LandingPage({ onEnter }: LandingPageProps) {
             Tu próxima venta, más simple.
           </p>
           <p className="max-w-lg text-cream/80 sm:text-lg">
-            Unite a {BRAND_FAMILY}: {APP_NAME} con {TRIAL_DAYS} días de prueba Pro. NivaTurnos viene
-            después para el resto del local.
+            Unite a {BRAND_FAMILY_MARK}: {APP_NAME} con {TRIAL_DAYS} días de prueba Pro. NivaTurnos
+            viene después para el resto del local.
           </p>
           <div className="flex flex-wrap gap-3">
             <button
@@ -205,7 +205,7 @@ export function LandingPage({ onEnter }: LandingPageProps) {
         <div className="mx-auto flex max-w-6xl flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
           <p className="font-display text-base font-bold text-ink">{APP_NAME}</p>
           <p>
-            {BRAND_FAMILY} · {APP_TAGLINE}
+            {BRAND_FAMILY_MARK} · {APP_TAGLINE}
           </p>
           <button type="button" className="text-left text-brand hover:underline sm:text-right" onClick={() => goToPublicRoute('app')}>
             Entrar al sistema

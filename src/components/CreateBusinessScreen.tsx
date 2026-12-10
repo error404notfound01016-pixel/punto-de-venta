@@ -10,6 +10,7 @@ import {
 } from '../lib/auth'
 import { APP_NAME } from '../lib/brand'
 import { btnGhost, btnPrimary, fieldInput, fieldLabel, panel } from '../lib/ui'
+import { PoweredByNiva } from './PoweredByNiva'
 
 type CreateBusinessScreenProps = {
   onCancel?: () => void
@@ -70,6 +71,7 @@ export function CreateBusinessScreen({ onCancel }: CreateBusinessScreenProps) {
 
   return (
     <div className="grid min-h-dvh place-items-center bg-paper p-4">
+      <PoweredByNiva />
       <form className={panel('flex w-full max-w-[440px] flex-col gap-4 p-6')} onSubmit={submit}>
         <div>
           <p className="font-display text-2xl font-bold tracking-tight text-brand">{APP_NAME}</p>

@@ -6,6 +6,7 @@ import { CloseShiftDialog } from './components/CloseShiftDialog'
 import { DaySummaryView } from './components/DaySummaryView'
 import { LandingPage } from './components/LandingPage'
 import { LoginScreen } from './components/LoginScreen'
+import { PoweredByNiva } from './components/PoweredByNiva'
 import { OpenShiftDialog } from './components/OpenShiftDialog'
 import { PosView } from './components/PosView'
 import { ProductsView } from './components/ProductsView'
@@ -422,7 +423,7 @@ function Shell() {
           )}
         </div>
       )}
-      <main className="flex min-h-0 flex-1 flex-col p-4 max-md:block">
+      <main className="flex min-h-0 flex-1 flex-col overflow-auto p-4 max-md:overflow-visible">
         {screen === 'caja' && canAccess('caja') && (
           <PosView
             onRequestOpenShift={canTurnos ? () => setOpening(true) : undefined}
@@ -437,6 +438,9 @@ function Shell() {
         {screen === 'turnos' && canTurnos && <ShiftsView />}
         {screen === 'config' && canAccess('config') && <SettingsView />}
       </main>
+      <footer className="no-print shrink-0 border-t border-line/70 bg-paper">
+        <PoweredByNiva variant="bar" />
+      </footer>
 
       {canTurnos && opening && <OpenShiftDialog onClose={() => setOpening(false)} />}
       {canTurnos && closing && shift.current && (

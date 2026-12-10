@@ -17,6 +17,7 @@ import { wantsCreateBusiness } from '../lib/app-route'
 import { APP_NAME, APP_TAGLINE } from '../lib/brand'
 import { btnGhost, btnPrimary, chip, fieldInput, fieldLabel, panel } from '../lib/ui'
 import { CreateBusinessScreen } from './CreateBusinessScreen'
+import { PoweredByNiva } from './PoweredByNiva'
 
 type Step = 'code' | 'user' | 'pin' | 'create'
 
@@ -214,6 +215,7 @@ export function LoginScreen({ onBackToLanding }: LoginScreenProps) {
   if (step === 'code') {
     return (
       <div className="grid min-h-dvh place-items-center bg-paper p-4">
+        <PoweredByNiva />
         <form className={panel('flex w-full max-w-[440px] flex-col gap-4 p-6')} onSubmit={(e) => void submitCode(e)}>
           <div>
             {onBackToLanding && (
@@ -290,6 +292,7 @@ export function LoginScreen({ onBackToLanding }: LoginScreenProps) {
 
   return (
     <div className="grid min-h-dvh place-items-center bg-paper p-4">
+      <PoweredByNiva />
       <div className={panel('flex w-full max-w-[440px] flex-col gap-4 p-6')}>
         <div>
           <p className="text-xs font-bold tracking-[0.12em] text-muted uppercase">

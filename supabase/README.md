@@ -73,7 +73,9 @@ Checkout hospedado + webhooks. El front solo abre el `init_point`; **Pro se acti
 npx supabase functions deploy create-mp-subscription --no-verify-jwt
 npx supabase functions deploy mp-webhook --no-verify-jwt
 npx supabase functions deploy sync-mp-subscription --no-verify-jwt
+npx supabase functions deploy cancel-mp-subscription --no-verify-jwt
 ```
+
 
 ### 5.3 Secrets
 

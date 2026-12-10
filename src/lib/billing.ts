@@ -137,6 +137,47 @@ export function parseBillingReturnSearch(search: string): {
   return { isReturn, preapprovalId: preapprovalId?.trim() || null }
 }
 
+export async function cancelMercadoPagoSubscription(): Promise<{
+  ok: boolean
+  alreadyCancelled?: boolean
+  message?: string
+  subscriptionEndsAt?: string | null
+  error?: string
+}> {
+  const token = getStaffSessionToken()
+  if (!token) return { ok: false, error: 'Tenés que iniciar sesión' }
+
+  const client = requireSupabase()
+  const { data, error } = await client.functions.invoke('cancel-mp-subscription', {
+    body: {},
+    headers: { 'x-staff-session': token },
+  })
+
+  const payload = await readFunctionPayload(data, error)
+  if (payload?.ok) {
+    return {
+      ok: true,
+      alreadyCancelled: Boolean(payload.already_cancelled),
+      message: typeof payload.message === 'string' ? payload.message : 'Suscripción cancelada',
+      subscriptionEndsAt:
+        typeof payload.subscription_ends_at === 'string' ? payload.subscription_ends_at : null,
+    }
+  }
+  if (payload?.error) {
+    return {
+      ok: false,
+      error: friendlyBillingError(String(payload.error), 'No se pudo cancelar la suscripción'),
+    }
+  }
+  if (error) {
+    return {
+      ok: false,
+      error: friendlyBillingError(error.message ?? '', 'No se pudo cancelar la suscripción'),
+    }
+  }
+  return { ok: false, error: 'No se pudo cancelar la suscripción' }
+}
+
 export async function syncMercadoPagoSubscription(preapprovalId: string): Promise<{
   ok: boolean
   activated?: boolean

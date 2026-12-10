@@ -4,6 +4,7 @@ import { cn } from '../lib/cn'
 import { getBusinessRecoveryEmail, updateBusinessRecoveryEmail } from '../lib/auth-api'
 import { isValidEmail, normalizeEmailInput } from '../lib/auth'
 import {
+  cancelMercadoPagoSubscription,
   createMercadoPagoCheckout,
   fetchBillingStatus,
   formatProPriceLabel,
@@ -63,7 +64,7 @@ const SECTIONS: { id: SettingsSection; label: string; description: string; admin
 ]
 
 export function SettingsView() {
-  const { isAdmin } = useAuth()
+  const { isAdmin, refresh: refreshAuth } = useAuth()
   const entitlements = useEntitlements()
   const { settings, updateSettings, resetSettings, busy } = useSettings()
   const visibleSections = useMemo(
@@ -81,6 +82,8 @@ export function SettingsView() {
   const [billing, setBilling] = useState<BillingStatus | null>(null)
   const [billingLoading, setBillingLoading] = useState(false)
   const [billingBusy, setBillingBusy] = useState(false)
+  const [billingInfo, setBillingInfo] = useState<string | null>(null)
+  const [confirmCancel, setConfirmCancel] = useState(false)
   const settingsDirty = JSON.stringify(draft) !== JSON.stringify(settings)
   const emailDirty =
     isAdmin && normalizeEmailInput(recoveryEmail) !== normalizeEmailInput(savedRecoveryEmail)
@@ -502,14 +505,20 @@ export function SettingsView() {
                 </div>
               </div>
 
-              {(!entitlements.isPro ||
-                entitlements.subscriptionExpired ||
-                (entitlements.subscriptionDaysLeft != null &&
-                  entitlements.subscriptionDaysLeft <= 1) ||
-                billing?.subscriptionStatus === 'pending' ||
-                billing?.subscriptionStatus === 'cancelled' ||
-                billing?.subscriptionStatus === 'paused') && (
-                <div className="flex flex-wrap gap-2">
+              {billingInfo && (
+                <p className="rounded-[10px] bg-brand-soft px-2.5 py-2 text-sm text-brand-dark" role="status">
+                  {billingInfo}
+                </p>
+              )}
+
+              <div className="flex flex-wrap gap-2">
+                {(!entitlements.isPro ||
+                  entitlements.subscriptionExpired ||
+                  (entitlements.subscriptionDaysLeft != null &&
+                    entitlements.subscriptionDaysLeft <= 1) ||
+                  billing?.subscriptionStatus === 'pending' ||
+                  billing?.subscriptionStatus === 'cancelled' ||
+                  billing?.subscriptionStatus === 'paused') && (
                   <button
                     type="button"
                     className={btnPrimary()}
@@ -518,6 +527,7 @@ export function SettingsView() {
                       void (async () => {
                         setBillingBusy(true)
                         setError(null)
+                        setBillingInfo(null)
                         try {
                           const result = await createMercadoPagoCheckout()
                           if (!result.ok) {
@@ -525,6 +535,7 @@ export function SettingsView() {
                             return
                           }
                           if (result.alreadyActive) {
+                            setBillingInfo(result.message ?? 'Pro ya activo')
                             await refreshBilling()
                             return
                           }
@@ -543,20 +554,98 @@ export function SettingsView() {
                         ? 'Renovar con Mercado Pago'
                         : 'Suscribirme con Mercado Pago'}
                   </button>
-                  <button
-                    type="button"
-                    className={btnGhost()}
-                    disabled={billingLoading || billingBusy}
-                    onClick={() => void refreshBilling()}
-                  >
-                    Actualizar estado
-                  </button>
-                </div>
+                )}
+
+                {(billing?.subscriptionStatus === 'authorized' ||
+                  billing?.subscriptionStatus === 'paused' ||
+                  (entitlements.isPro &&
+                    Boolean(billing?.mpPreapprovalId) &&
+                    billing?.subscriptionStatus !== 'cancelled')) && (
+                  <>
+                    {!confirmCancel ? (
+                      <button
+                        type="button"
+                        className={btnGhost()}
+                        disabled={billingBusy || billingLoading}
+                        onClick={() => {
+                          setConfirmCancel(true)
+                          setError(null)
+                          setBillingInfo(null)
+                        }}
+                      >
+                        Cancelar suscripción
+                      </button>
+                    ) : (
+                      <>
+                        <button
+                          type="button"
+                          className={btnPrimary()}
+                          disabled={billingBusy}
+                          onClick={() => {
+                            void (async () => {
+                              setBillingBusy(true)
+                              setError(null)
+                              setBillingInfo(null)
+                              try {
+                                const result = await cancelMercadoPagoSubscription()
+                                if (!result.ok) {
+                                  setError(result.error ?? 'No se pudo cancelar la suscripción')
+                                  return
+                                }
+                                setBillingInfo(result.message ?? 'Suscripción cancelada')
+                                setConfirmCancel(false)
+                                await refreshBilling()
+                                await refreshAuth()
+                              } catch (err) {
+                                setError(
+                                  err instanceof Error
+                                    ? err.message
+                                    : 'No se pudo cancelar la suscripción',
+                                )
+                              } finally {
+                                setBillingBusy(false)
+                              }
+                            })()
+                          }}
+                        >
+                          {billingBusy ? 'Cancelando…' : 'Sí, cancelar renovación'}
+                        </button>
+                        <button
+                          type="button"
+                          className={btnGhost()}
+                          disabled={billingBusy}
+                          onClick={() => setConfirmCancel(false)}
+                        >
+                          No
+                        </button>
+                      </>
+                    )}
+                  </>
+                )}
+
+                <button
+                  type="button"
+                  className={btnGhost()}
+                  disabled={billingLoading || billingBusy}
+                  onClick={() => void refreshBilling()}
+                >
+                  Actualizar estado
+                </button>
+              </div>
+
+              {confirmCancel && (
+                <p className="text-sm text-muted">
+                  Se cortan los cobros automáticos. Seguis con Pro hasta{' '}
+                  {entitlements.subscriptionEndsAt
+                    ? formatDate(entitlements.subscriptionEndsAt)
+                    : 'el fin del período pagado'}
+                  .
+                </p>
               )}
 
               <p className="text-xs text-muted">
-                Necesitás un email de recuperación en General para facturar. La cancelación se gestiona
-                en Mercado Pago; acá se refleja por webhook.
+                Necesitás un email de recuperación en General para facturar. La cancelación detiene la
+                renovación automática; el acceso Pro sigue hasta la fecha de vencimiento.
               </p>
             </SettingsBlock>
           )}

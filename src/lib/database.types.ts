@@ -597,6 +597,12 @@ export type Database = {
         }
         Returns: Json
       }
+      list_audit_events: {
+        Args: {
+          p_limit?: number
+        }
+        Returns: Json
+      }
     }
     Enums: {
       staff_role: 'admin' | 'cajero'

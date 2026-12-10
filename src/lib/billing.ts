@@ -113,6 +113,65 @@ export async function createMercadoPagoCheckout(input?: {
   return { ok: false, error: 'No se pudo iniciar el pago' }
 }
 
+/** MP a veces devuelve `?billing=return?preapproval_id=...` (doble ?). */
+export function parseBillingReturnSearch(search: string): {
+  isReturn: boolean
+  preapprovalId: string | null
+} {
+  const raw = search.startsWith('?') ? search.slice(1) : search
+  const fixed = raw
+    .replace(/\?preapproval_id=/gi, '&preapproval_id=')
+    .replace(/\?preapprovalId=/gi, '&preapprovalId=')
+  const params = new URLSearchParams(fixed)
+  const billing = params.get('billing')
+  const preapprovalId =
+    params.get('preapproval_id') ||
+    params.get('preapprovalId') ||
+    (billing?.includes('preapproval_id=')
+      ? billing.split(/preapproval_id=/i)[1]?.split('&')[0] ?? null
+      : null)
+  const isReturn =
+    billing === 'return' ||
+    Boolean(billing?.startsWith('return')) ||
+    Boolean(preapprovalId)
+  return { isReturn, preapprovalId: preapprovalId?.trim() || null }
+}
+
+export async function syncMercadoPagoSubscription(preapprovalId: string): Promise<{
+  ok: boolean
+  activated?: boolean
+  status?: string
+  error?: string
+}> {
+  const token = getStaffSessionToken()
+  if (!token) return { ok: false, error: 'Tenés que iniciar sesión' }
+
+  const client = requireSupabase()
+  const { data, error } = await client.functions.invoke('sync-mp-subscription', {
+    body: { preapproval_id: preapprovalId },
+    headers: { 'x-staff-session': token },
+  })
+
+  const payload = await readFunctionPayload(data, error)
+  if (payload?.ok) {
+    return {
+      ok: true,
+      activated: Boolean(payload.activated),
+      status: typeof payload.status === 'string' ? payload.status : undefined,
+    }
+  }
+  if (payload?.error) {
+    return { ok: false, error: friendlyBillingError(String(payload.error), 'No se pudo confirmar el pago') }
+  }
+  if (error) {
+    return {
+      ok: false,
+      error: friendlyBillingError(error.message ?? '', 'No se pudo confirmar el pago'),
+    }
+  }
+  return { ok: false, error: 'No se pudo confirmar el pago' }
+}
+
 export async function fetchBillingStatus(): Promise<BillingStatus> {
   const client = requireSupabase()
   const { data, error } = await client.rpc('get_billing_status')

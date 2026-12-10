@@ -21,6 +21,7 @@ import { SetupScreen } from './components/SetupScreen'
 import { ShiftsView } from './components/ShiftsView'
 import { cn } from './lib/cn'
 import { roleLabel } from './lib/auth'
+import { parseBillingReturnSearch, syncMercadoPagoSubscription } from './lib/billing'
 import { subscriptionEndsSummary } from './lib/entitlements'
 import { formatDate, formatMoney } from './lib/format'
 import { useSettings } from './settings-context'
@@ -93,38 +94,59 @@ function Shell() {
 
   useEffect(() => {
     if (!shellReady) return
+    if (billingReturnNotice) return
     if (showRenewalReminder || subscriptionExpired) setRenewalOpen(true)
-  }, [shellReady, showRenewalReminder, subscriptionExpired])
+  }, [shellReady, showRenewalReminder, subscriptionExpired, billingReturnNotice])
 
   useEffect(() => {
     if (!shellReady) return
-    const params = new URLSearchParams(window.location.search)
-    if (params.get('billing') !== 'return') return
+    const { isReturn, preapprovalId } = parseBillingReturnSearch(window.location.search)
+    if (!isReturn) return
 
     let cancelled = false
     setBillingReturnNotice('Estamos confirmando el pago con Mercado Pago…')
+    setRenewalOpen(false)
 
-    const clearBillingParam = () => {
-      const nextParams = new URLSearchParams(window.location.search)
+    const clearReturnParams = () => {
+      const fixed = window.location.search
+        .replace(/^\?/, '')
+        .replace(/\?preapproval_id=/gi, '&preapproval_id=')
+      const nextParams = new URLSearchParams(fixed)
       nextParams.delete('billing')
+      nextParams.delete('preapproval_id')
+      nextParams.delete('preapprovalId')
       const next = nextParams.toString()
-      const url = `${window.location.pathname}${next ? `?${next}` : ''}${window.location.hash}`
-      window.history.replaceState({}, '', url)
+      window.history.replaceState(
+        {},
+        '',
+        `${window.location.pathname}${next ? `?${next}` : ''}${window.location.hash}`,
+      )
     }
 
-    const poll = async () => {
+    const confirm = async () => {
+      if (preapprovalId) {
+        const synced = await syncMercadoPagoSubscription(preapprovalId)
+        if (cancelled) return
+        if (!synced.ok) {
+          setBillingReturnNotice(synced.error ?? 'No se pudo confirmar el pago')
+        }
+      }
+
       for (let attempt = 0; attempt < 5; attempt += 1) {
         try {
           await refreshAuth()
         } catch {
-          // ignore; reintentamos
+          // ignore
         }
         if (cancelled) return
-        await new Promise((resolve) => window.setTimeout(resolve, 900))
+        await new Promise((resolve) => window.setTimeout(resolve, 700))
         if (cancelled) return
       }
+
       if (cancelled) return
-      clearBillingParam()
+      clearReturnParams()
+      setRenewalDismissed(true)
+      setRenewalOpen(false)
       setBillingReturnNotice((current) =>
         current?.startsWith('Pago confirmado')
           ? current
@@ -135,7 +157,7 @@ function Shell() {
       }, 8000)
     }
 
-    void poll()
+    void confirm()
     return () => {
       cancelled = true
     }
@@ -144,14 +166,8 @@ function Shell() {
   useEffect(() => {
     if (!billingReturnNotice?.startsWith('Estamos confirmando')) return
     if (!entitlements.isPro || subscriptionExpired) return
-    const nextParams = new URLSearchParams(window.location.search)
-    nextParams.delete('billing')
-    const next = nextParams.toString()
-    window.history.replaceState(
-      {},
-      '',
-      `${window.location.pathname}${next ? `?${next}` : ''}${window.location.hash}`,
-    )
+    setRenewalOpen(false)
+    setRenewalDismissed(true)
     setBillingReturnNotice('Pago confirmado. Ya tenés Pro.')
     const timeoutId = window.setTimeout(() => setBillingReturnNotice(null), 5000)
     return () => window.clearTimeout(timeoutId)

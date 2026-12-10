@@ -4,6 +4,7 @@ import {
   checkoutUrlFromPreapproval,
   jsonResponse,
   mpFetch,
+  normalizeMpBackUrl,
   type MpPreapproval,
 } from "../_shared/mp.ts"
 
@@ -41,9 +42,10 @@ Deno.serve(async (req) => {
   if (!backUrl) {
     return jsonResponse({
       ok: false,
-      error: "Falta configurar MP_BACK_URL (ej. https://tu-app.vercel.app/?billing=return)",
+      error: "Falta configurar MP_BACK_URL (ej. https://tu-app.vercel.app/)",
     })
   }
+  const normalizedBackUrl = normalizeMpBackUrl(backUrl)
   if (!Number.isFinite(amount) || amount <= 0) {
     return jsonResponse({ ok: false, error: "MP_TRANSACTION_AMOUNT inválido" })
   }
@@ -111,7 +113,7 @@ Deno.serve(async (req) => {
     reason,
     external_reference: prep.external_reference,
     payer_email: payerEmail,
-    back_url: backUrl,
+    back_url: normalizedBackUrl,
     status: "pending",
   }
 

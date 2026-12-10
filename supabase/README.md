@@ -72,13 +72,15 @@ Checkout hospedado + webhooks. El front solo abre el `init_point`; **Pro se acti
 ```bash
 npx supabase functions deploy create-mp-subscription --no-verify-jwt
 npx supabase functions deploy mp-webhook --no-verify-jwt
+npx supabase functions deploy sync-mp-subscription --no-verify-jwt
 ```
 
 ### 5.3 Secrets
 
 ```bash
 supabase secrets set MP_ACCESS_TOKEN=TEST-xxx
-supabase secrets set MP_BACK_URL="https://punto-de-venta-three-cyan.vercel.app/?billing=return"
+# Sin ?query: MP agrega ?preapproval_id=... al volver (evitar ?billing=return?preapproval_id=)
+supabase secrets set MP_BACK_URL="https://punto-de-venta-three-cyan.vercel.app/"
 supabase secrets set MP_TRANSACTION_AMOUNT=9990
 supabase secrets set MP_SANDBOX=true
 # En sandbox, el email del negocio (real) NO sirve: usá un comprador de prueba de MP

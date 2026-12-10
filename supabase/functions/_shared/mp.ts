@@ -91,6 +91,45 @@ export function checkoutUrlFromPreapproval(preapproval: MpPreapproval, useSandbo
   return preapproval.init_point || preapproval.sandbox_init_point || null
 }
 
+/**
+ * MP a veces agrega `?preapproval_id=` al back_url. Si ya había `?billing=return`,
+ * queda `?billing=return?preapproval_id=...`. Usamos solo origin+path.
+ */
+export function normalizeMpBackUrl(raw: string): string {
+  try {
+    const url = new URL(raw)
+    url.search = ""
+    url.hash = ""
+    return url.toString()
+  } catch {
+    return raw.split("?")[0]?.split("#")[0] || raw
+  }
+}
+
+export async function applyPreapprovalToBusiness(
+  admin: {
+    rpc: (
+      fn: string,
+      args: Record<string, unknown>,
+    ) => Promise<{ data: unknown; error: { message: string } | null }>
+  },
+  preapproval: MpPreapproval,
+  preapprovalIdFallback: string,
+) {
+  const status = mapMpStatus(preapproval.status)
+  const periodEnds = status === "authorized" ? periodEndsAtFromPreapproval(preapproval) : null
+  return admin.rpc("apply_mp_subscription_state", {
+    p_external_reference: preapproval.external_reference ?? null,
+    p_mp_preapproval_id: preapproval.id ?? preapprovalIdFallback,
+    p_status: status,
+    p_period_ends_at: periodEnds,
+    p_last_payment_at: status === "authorized" ? new Date().toISOString() : null,
+    p_payer_email: preapproval.payer_email ?? null,
+    p_mp_plan_id: preapproval.preapproval_plan_id ?? null,
+    p_raw: preapproval,
+  })
+}
+
 export function corsHeaders(extra?: Record<string, string>): Record<string, string> {
   return {
     "Access-Control-Allow-Origin": "*",

@@ -1,11 +1,11 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts"
 import { createClient } from "npm:@supabase/supabase-js@2"
 import {
+  applyPreapprovalToBusiness,
   eventIdForWebhook,
   jsonResponse,
   mapMpStatus,
   mpFetch,
-  periodEndsAtFromPreapproval,
   type MpPreapproval,
 } from "../_shared/mp.ts"
 
@@ -173,24 +173,16 @@ Deno.serve(async (req) => {
   }
 
   const preapproval = fetched.data
-  const status = mapMpStatus(preapproval.status)
-  const periodEnds = status === "authorized" ? periodEndsAtFromPreapproval(preapproval) : null
-
-  const { data: applied, error: applyError } = await admin.rpc("apply_mp_subscription_state", {
-    p_external_reference: preapproval.external_reference ?? null,
-    p_mp_preapproval_id: preapproval.id ?? preapprovalId,
-    p_status: status,
-    p_period_ends_at: periodEnds,
-    p_last_payment_at: status === "authorized" ? new Date().toISOString() : null,
-    p_payer_email: preapproval.payer_email ?? null,
-    p_mp_plan_id: preapproval.preapproval_plan_id ?? null,
-    p_raw: preapproval,
-  })
+  const { data: applied, error: applyError } = await applyPreapprovalToBusiness(
+    admin,
+    preapproval,
+    preapprovalId,
+  )
 
   if (applyError) {
     console.error("apply_mp_subscription_state", applyError)
     return jsonResponse({ ok: false, error: applyError.message }, 500)
   }
 
-  return jsonResponse({ ok: true, applied })
+  return jsonResponse({ ok: true, applied, status: mapMpStatus(preapproval.status) })
 })

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from 'react'
 import { ProductForm } from './ProductForm'
 import { ChargeDialog } from './ChargeDialog'
+import { ScanToast, type ScanToastNotice } from './ScanToast'
 import { cleanBarcode, isBarcodeQuery, productMatches } from '../lib/catalog'
 import { formatMoney, isLowStock, itemCountLabel, stockLabel } from '../lib/format'
 import { cn } from '../lib/cn'
@@ -14,12 +15,6 @@ import type { Product } from '../types'
 
 const SAMPLE_BARCODES = ['7791001000017', '7791001000062', '7791001000048']
 
-type Notice = {
-  tone: 'ok' | 'error'
-  text: string
-  barcode?: string
-}
-
 export function PosView({ onRequestOpenShift }: { onRequestOpenShift?: () => void }) {
   const scanId = useId()
   const inputRef = useRef<HTMLInputElement>(null)
@@ -31,7 +26,7 @@ export function PosView({ onRequestOpenShift }: { onRequestOpenShift?: () => voi
   const shiftOpen = !settings.cashShiftsEnabled || shiftIsOpen
   const [query, setQuery] = useState('')
   const [category, setCategory] = useState('Todas')
-  const [notice, setNotice] = useState<Notice | null>(null)
+  const [notice, setNotice] = useState<ScanToastNotice | null>(null)
   const [activeId, setActiveId] = useState<string | null>(null)
   const [charging, setCharging] = useState(false)
   const [draftBarcode, setDraftBarcode] = useState<string | null>(null)
@@ -83,12 +78,6 @@ export function PosView({ onRequestOpenShift }: { onRequestOpenShift?: () => voi
   const inCart = (productId: string) => lines.find((line) => line.product.id === productId)?.quantity ?? 0
 
   useEffect(() => {
-    if (!notice || notice.barcode) return
-    const timeout = window.setTimeout(() => setNotice(null), 2800)
-    return () => window.clearTimeout(timeout)
-  }, [notice])
-
-  useEffect(() => {
     if (!activeId || !listRef.current) return
     const row = listRef.current.querySelector<HTMLElement>(`[data-id="${activeId}"]`)
     if (!row) return
@@ -99,6 +88,7 @@ export function PosView({ onRequestOpenShift }: { onRequestOpenShift?: () => voi
   }, [activeId, lines])
 
   const focusScan = () => inputRef.current?.focus()
+  const clearNotice = useCallback(() => setNotice(null), [])
 
   const finishAdd = (product: Product) => {
     const result = addToCart(product.id)
@@ -253,24 +243,15 @@ export function PosView({ onRequestOpenShift }: { onRequestOpenShift?: () => voi
       </form>
 
       {notice && (
-        <div
-          className={cn(
-            'flex items-center justify-between gap-3 rounded-xl px-3 py-2.5 font-semibold',
-            notice.tone === 'ok' ? 'bg-brand-soft text-brand-dark' : 'bg-danger-soft text-danger',
-          )}
-          role="status"
-        >
-          <span>{notice.text}</span>
-          {notice.barcode && (
-            <button
-              type="button"
-              className="shrink-0 rounded-lg bg-white px-2.5 py-2 text-inherit"
-              onClick={() => setDraftBarcode(notice.barcode ?? null)}
-            >
-              Cargar este producto
-            </button>
-          )}
-        </div>
+        <ScanToast
+          notice={notice}
+          durationMs={settings.scanToastMs}
+          onClose={clearNotice}
+          onLoadProduct={(barcode) => {
+            setDraftBarcode(barcode)
+            clearNotice()
+          }}
+        />
       )}
 
       <div className="grid min-h-0 flex-1 grid-cols-1 gap-4 max-md:flex max-md:flex-col md:grid-cols-[minmax(0,1fr)_400px]">

@@ -51,6 +51,8 @@ export type PosSettings = {
   receiptFooter: string
   enabledPayments: PaymentMethod[]
   showScanHints: boolean
+  /** Duración del toast al agregar/escanear (ms). */
+  scanToastMs: number
   defaultCategory: string
   suggestedCategories: string[]
   defaultStock: number
@@ -72,6 +74,7 @@ export const DEFAULT_SETTINGS: PosSettings = {
   receiptFooter: 'Comprobante interno, no fiscal',
   enabledPayments: PAYMENT_METHODS.map((method) => method.id),
   showScanHints: true,
+  scanToastMs: 2500,
   defaultCategory: 'General',
   suggestedCategories: ['Bebidas', 'Golosinas', 'Snacks', 'Almacén', 'General'],
   defaultStock: 1,
@@ -84,6 +87,20 @@ export const DEFAULT_SETTINGS: PosSettings = {
   requirePinAbovePercent: 10,
   cashierPermissions: { ...DEFAULT_CASHIER_PERMISSIONS },
   theme: { ...DEFAULT_THEME },
+}
+
+export const SCAN_TOAST_MS_MIN = 500
+export const SCAN_TOAST_MS_MAX = 15000
+
+export function normalizeScanToastMs(raw: unknown): number {
+  const value =
+    typeof raw === 'number'
+      ? raw
+      : typeof raw === 'string' && raw.trim() !== ''
+        ? Number(raw)
+        : DEFAULT_SETTINGS.scanToastMs
+  if (!Number.isFinite(value)) return DEFAULT_SETTINGS.scanToastMs
+  return Math.min(SCAN_TOAST_MS_MAX, Math.max(SCAN_TOAST_MS_MIN, Math.round(value)))
 }
 
 export function normalizeCashierPermissions(raw: unknown): CashierPermissions {
@@ -162,6 +179,7 @@ export function normalizeSettings(raw: unknown): PosSettings {
     : [...DEFAULT_SETTINGS.enabledPayments]
   const showScanHints =
     typeof value.showScanHints === 'boolean' ? value.showScanHints : DEFAULT_SETTINGS.showScanHints
+  const scanToastMs = normalizeScanToastMs(value.scanToastMs)
   const suggestedCategories = normalizeCategoryList(
     value.suggestedCategories,
     DEFAULT_SETTINGS.suggestedCategories,
@@ -231,6 +249,7 @@ export function normalizeSettings(raw: unknown): PosSettings {
     receiptFooter: receiptFooter || DEFAULT_SETTINGS.receiptFooter,
     enabledPayments: enabledPayments.length > 0 ? enabledPayments : [...DEFAULT_SETTINGS.enabledPayments],
     showScanHints,
+    scanToastMs,
     defaultCategory,
     suggestedCategories,
     defaultStock,
@@ -277,6 +296,7 @@ export function settingsToJson(settings: PosSettings) {
     receiptFooter: normalized.receiptFooter,
     enabledPayments: normalized.enabledPayments,
     showScanHints: normalized.showScanHints,
+    scanToastMs: normalized.scanToastMs,
     defaultCategory: normalized.defaultCategory,
     suggestedCategories: normalized.suggestedCategories,
     defaultStock: normalized.defaultStock,

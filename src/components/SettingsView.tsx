@@ -424,6 +424,27 @@ export function SettingsView() {
                 />
                 <span className="text-sm">Mostrar ayudas de códigos de ejemplo en la caja</span>
               </label>
+              <label className={fieldLabel()}>
+                Duración del aviso al agregar (segundos)
+                <input
+                  value={String(Math.round(draft.scanToastMs / 100) / 10)}
+                  onChange={(event) => {
+                    const next = event.target.value.replace(',', '.').replace(/[^\d.]/g, '')
+                    if (next === '' || next === '.') {
+                      patchDraft({ scanToastMs: 0 })
+                      return
+                    }
+                    const seconds = Number(next)
+                    if (!Number.isFinite(seconds)) return
+                    patchDraft({ scanToastMs: Math.round(seconds * 1000) })
+                  }}
+                  inputMode="decimal"
+                  className={fieldInput()}
+                />
+                <span className="text-xs text-muted">
+                  Toast abajo a la izquierda al escanear o agregar (entre 0,5 y 15 s).
+                </span>
+              </label>
               <label className="flex items-start gap-3 rounded-xl border border-line bg-white px-3.5 py-3">
                 <input
                   type="checkbox"

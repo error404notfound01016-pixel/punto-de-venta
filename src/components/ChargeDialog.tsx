@@ -11,6 +11,7 @@ import { btnGhost, btnPrimary, chip, fieldInput } from '../lib/ui'
 import { useSettings } from '../settings-context'
 import { useShift } from '../shift-context'
 import { useStore } from '../store-context'
+import { useEntitlements } from '../use-entitlements'
 import { PAYMENT_METHODS, type PaymentMethod, type Sale } from '../types'
 
 export function ChargeDialog({ onClose }: { onClose: () => void }) {
@@ -18,6 +19,7 @@ export function ChargeDialog({ onClose }: { onClose: () => void }) {
   const { lines, total: subtotal, checkout, busy } = useStore()
   const { settings } = useSettings()
   const { isAdmin } = useAuth()
+  const { subscriptionExpired, sellBlockedMessage } = useEntitlements()
   const { refresh: refreshShift } = useShift()
   const methods = useMemo(
     () => PAYMENT_METHODS.filter((item) => settings.enabledPayments.includes(item.id)),
@@ -65,6 +67,10 @@ export function ChargeDialog({ onClose }: { onClose: () => void }) {
   const pinReady = !needsPin || adminPin.length >= 4
 
   const confirm = async () => {
+    if (subscriptionExpired) {
+      setError(sellBlockedMessage ?? 'Tu suscripción Pro venció. Renová para seguir cobrando.')
+      return
+    }
     if (!cashReady || !pinReady || busy || overMax) return
     const result = await checkout({
       method: activeMethod,
@@ -186,7 +192,7 @@ export function ChargeDialog({ onClose }: { onClose: () => void }) {
                   />
                 </label>
                 <p className="text-xs text-muted">
-                  Máximo {settings.maxDiscountPercent}%. PIN admin arriba de{' '}
+                  Máximo {settings.maxDiscountPercent}%. Contraseña admin arriba de{' '}
                   {settings.requirePinAbovePercent}%.
                 </p>
                 {discount.discountAmount > 0 && (
@@ -205,15 +211,15 @@ export function ChargeDialog({ onClose }: { onClose: () => void }) {
                 )}
                 {needsPin && (
                   <label className="flex flex-col gap-1.5 text-[13px] text-muted">
-                    PIN de administrador
+                    Contraseña de administrador
                     <input
+                      type="password"
                       value={adminPin}
                       onChange={(event) => setAdminPin(normalizePin(event.target.value))}
-                      inputMode="numeric"
-                      autoComplete="off"
-                      maxLength={6}
+                      autoComplete="current-password"
+                      maxLength={32}
                       placeholder="••••"
-                      className={fieldInput('tracking-[0.3em]')}
+                      className={fieldInput()}
                     />
                   </label>
                 )}

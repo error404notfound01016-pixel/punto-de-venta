@@ -21,8 +21,8 @@ const ACTION_LABELS: Record<AuditAction, string> = {
   void_sale: 'Anuló venta',
   stock_adjust: 'Ajuste de stock',
   inventory_apply: 'Inventario',
-  pin_change: 'Cambió su PIN',
-  pin_reset: 'Reset de PIN (email)',
+  pin_change: 'Cambió su contraseña',
+  pin_reset: 'Reset de contraseña (email)',
 }
 
 export function auditActionLabel(action: string): string {
@@ -63,6 +63,9 @@ function friendlyAuditError(error: { message?: string } | null | undefined, fall
       message.toLowerCase().includes('audit'))
   ) {
     return 'Falta habilitar auditoría. Ejecutá supabase/migrations/017_audit_events.sql'
+  }
+  if (message.includes('plan Pro') || message.includes('auditoría es del plan')) {
+    return clean.includes('Pro') ? clean : 'La auditoría es del plan Pro.'
   }
   if (message.includes('Solo un administrador') || message.includes('administrador')) {
     return 'Solo un administrador puede ver la auditoría'

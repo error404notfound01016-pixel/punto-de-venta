@@ -37,6 +37,9 @@ function friendlyStockError(error: { message?: string } | null | undefined, fall
   if (message.includes('No se encontró el producto') || message.includes('ya no está en el catálogo')) {
     return clean
   }
+  if (message.includes('plan Pro') || message.includes('inventario físico es del plan')) {
+    return clean.includes('Pro') ? clean : 'El inventario físico es del plan Pro.'
+  }
   if (message.includes('Solo un administrador')) return 'Solo un administrador puede hacer eso'
   if (message.includes('iniciar sesión')) return 'Tenés que iniciar sesión'
   return clean || fallback

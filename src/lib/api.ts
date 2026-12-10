@@ -109,7 +109,11 @@ function friendlyError(error: { message?: string } | null | undefined, fallback:
   ) {
     return 'Falta habilitar ajustes de stock. Ejecutá supabase/migrations/008_stock_movements.sql'
   }
-  if (message.includes('descuento') || message.includes('PIN de administrador')) {
+  if (
+    message.includes('descuento') ||
+    message.includes('PIN de administrador') ||
+    message.includes('contraseña de administrador')
+  ) {
     return message.replace(/^ERROR:\s*/i, '')
   }
   if (

@@ -11,6 +11,7 @@ import {
   type StaffRole,
   type StaffUser,
 } from './auth'
+import { normalizeEntitlements } from './entitlements'
 import { requireSupabase } from './supabase'
 
 function friendlyAuthError(error: { message?: string } | null | undefined, fallback: string): string {
@@ -27,14 +28,28 @@ function friendlyAuthError(error: { message?: string } | null | undefined, fallb
   ) {
     return 'Falta la migración multi-negocio. Ejecutá supabase/migrations/012_businesses.sql'
   }
-  if (message.includes('PIN incorrecto')) return 'PIN incorrecto'
-  if (message.includes('PIN tiene que')) return 'El PIN tiene que tener entre 4 y 6 dígitos'
+  if (
+    message.includes('PIN incorrecto') ||
+    (message.toLowerCase().includes('contraseña') && message.toLowerCase().includes('incorrect'))
+  ) {
+    return 'Contraseña incorrecta'
+  }
+  if (
+    message.includes('PIN tiene que') ||
+    message.includes('contraseña tiene que') ||
+    message.includes('Contraseña tiene que')
+  ) {
+    return 'La contraseña tiene que tener entre 4 y 32 caracteres, sin espacios'
+  }
   if (message.includes('iniciar sesión')) return 'Tenés que iniciar sesión'
   if (message.includes('administrador')) return clean.includes('Solo') ? clean : 'Solo un administrador puede hacer eso'
   if (message.includes('Ya hay usuarios')) return 'Ya hay usuarios. Iniciá sesión con un administrador.'
   if (message.includes('Ya existe un negocio')) return 'Ya existe un negocio con ese código'
   if (message.includes('código del negocio')) return clean
   if (message.includes('al menos un administrador')) return 'Tiene que quedar al menos un administrador activo'
+  if (message.includes('plan Pro') || message.includes('plan Free') || message.includes('usuarios activos')) {
+    return clean
+  }
   if (message.includes('Usuario no encontrado')) return 'Usuario no encontrado'
   if (message.includes('duplicate key') || message.includes('staff_business_name_unique') || message.includes('staff_name_unique')) {
     return 'Ya existe un usuario con ese nombre'
@@ -80,6 +95,7 @@ function mapSession(data: unknown): AuthSession {
     expiresAt: String(payload.expires_at),
     staff: mapStaff(staffRaw as Record<string, unknown>),
     business: mapBusiness(payload.business),
+    entitlements: normalizeEntitlements(payload.entitlements),
   }
 }
 
@@ -154,7 +170,9 @@ export async function createBusiness(input: {
   if (!isValidBusinessCode(code)) {
     throw new Error('El código del negocio tiene que tener entre 3 y 16 letras o números')
   }
-  if (!isValidPin(input.pin)) throw new Error('El PIN tiene que tener entre 4 y 6 dígitos')
+  if (!isValidPin(input.pin)) {
+    throw new Error('La contraseña tiene que tener entre 4 y 32 caracteres, sin espacios')
+  }
   const email = input.email ? normalizeEmailInput(input.email) : ''
   if (email && !isValidEmail(email)) throw new Error('Ingresá un email válido')
   const client = requireSupabase()
@@ -201,9 +219,9 @@ export async function requestStaffPinReset(input: {
         'No se pudo contactar la función de recuperación. Deployá reset-staff-pin y ejecutá 013_pin_reset_email.sql',
       )
     }
-    throw new Error(friendlyAuthError(error, 'No se pudo enviar el PIN'))
+    throw new Error(friendlyAuthError(error, 'No se pudo enviar la contraseña'))
   }
-  throw new Error('No se pudo enviar el PIN')
+  throw new Error('No se pudo enviar la contraseña')
 }
 
 async function readFunctionPayload(
@@ -234,10 +252,10 @@ async function readFunctionPayload(
 
 export async function changeOwnPin(currentPin: string, newPin: string): Promise<void> {
   if (!isValidPin(currentPin) || !isValidPin(newPin)) {
-    throw new Error('El PIN tiene que tener entre 4 y 6 dígitos')
+    throw new Error('La contraseña tiene que tener entre 4 y 32 caracteres, sin espacios')
   }
   if (currentPin === newPin) {
-    throw new Error('El PIN nuevo tiene que ser distinto al actual')
+    throw new Error('La contraseña nueva tiene que ser distinta a la actual')
   }
   const client = requireSupabase()
   const { error } = await client.rpc('change_own_pin', {
@@ -246,17 +264,19 @@ export async function changeOwnPin(currentPin: string, newPin: string): Promise<
   })
   if (error) {
     if (error.message.includes('change_own_pin') || error.code === '42883') {
-      throw new Error('Falta la migración de PIN. Ejecutá supabase/migrations/016_change_own_pin.sql')
+      throw new Error('Falta la migración de contraseña. Ejecutá supabase/migrations/016_change_own_pin.sql')
     }
-    if (error.message.includes('PIN actual incorrecto')) {
-      throw new Error('PIN actual incorrecto')
+    if (error.message.includes('PIN actual incorrecto') || error.message.includes('contraseña actual')) {
+      throw new Error('Contraseña actual incorrecta')
     }
-    throw new Error(friendlyAuthError(error, 'No se pudo cambiar el PIN'))
+    throw new Error(friendlyAuthError(error, 'No se pudo cambiar la contraseña'))
   }
 }
 
 export async function staffLogin(staffId: string, pin: string): Promise<AuthSession> {
-  if (!isValidPin(pin)) throw new Error('El PIN tiene que tener entre 4 y 6 dígitos')
+  if (!isValidPin(pin)) {
+    throw new Error('La contraseña tiene que tener entre 4 y 32 caracteres, sin espacios')
+  }
   const client = requireSupabase()
   const { data, error } = await client.rpc('staff_login', {
     p_staff_id: staffId,
@@ -314,7 +334,7 @@ export async function upsertStaff(input: {
   active?: boolean
 }): Promise<StaffAdminRow> {
   if (input.pin != null && input.pin !== '' && !isValidPin(input.pin)) {
-    throw new Error('El PIN tiene que tener entre 4 y 6 dígitos')
+    throw new Error('La contraseña tiene que tener entre 4 y 32 caracteres, sin espacios')
   }
   const client = requireSupabase()
   const { data, error } = await client.rpc('staff_upsert', {

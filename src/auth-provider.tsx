@@ -3,6 +3,7 @@ import { AuthContext, type AuthStatus, type AuthValue } from './auth-context'
 import { createBusiness as createBusinessRequest, staffLogin, staffLogout, staffMe } from './lib/auth-api'
 import type { BusinessInfo, StaffUser } from './lib/auth'
 import { rememberBusinessCode } from './lib/auth'
+import type { BusinessEntitlements } from './lib/entitlements'
 import { isSupabaseConfigured, setStaffSessionToken, getStaffSessionToken } from './lib/supabase'
 
 export function AuthProvider({ children }: { children: ReactNode }) {
@@ -11,12 +12,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [busy, setBusy] = useState(false)
   const [staff, setStaff] = useState<StaffUser | null>(null)
   const [business, setBusiness] = useState<BusinessInfo | null>(null)
+  const [entitlements, setEntitlements] = useState<BusinessEntitlements | null>(null)
   const busyRef = useRef(false)
 
   const refresh = useCallback(async () => {
     if (!isSupabaseConfigured) {
       setStaff(null)
       setBusiness(null)
+      setEntitlements(null)
       setStatus('missing-config')
       setError(null)
       return
@@ -33,6 +36,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           setStaffSessionToken(session.token)
           setStaff(session.staff)
           setBusiness(session.business)
+          setEntitlements(session.entitlements)
           rememberBusinessCode(session.business.code)
           setStatus('ready')
           return
@@ -42,11 +46,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
       setStaff(null)
       setBusiness(null)
+      setEntitlements(null)
       setStatus('needs-login')
     } catch (err) {
       const message = err instanceof Error ? err.message : 'No se pudo validar la sesión'
       setStaff(null)
       setBusiness(null)
+      setEntitlements(null)
       setError(message)
       if (message.includes('012_businesses') || message.includes('004_staff_auth')) {
         setStatus('needs-migration')
@@ -77,10 +83,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       token: string
       staff: StaffUser
       business: BusinessInfo
+      entitlements: BusinessEntitlements
     }) => {
       setStaffSessionToken(session.token)
       setStaff(session.staff)
       setBusiness(session.business)
+      setEntitlements(session.entitlements)
       rememberBusinessCode(session.business.code)
       setStatus('ready')
       setError(null)
@@ -115,6 +123,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setStaffSessionToken(null)
         setStaff(null)
         setBusiness(null)
+        setEntitlements(null)
         setError(null)
         setStatus('needs-login')
       }
@@ -126,13 +135,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       busy,
       staff,
       business,
+      entitlements,
       isAdmin: staff?.role === 'admin',
       refresh,
       login,
       createBusiness,
       logout,
     }
-  }, [status, error, busy, staff, business, refresh])
+  }, [status, error, busy, staff, business, entitlements, refresh])
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
 }

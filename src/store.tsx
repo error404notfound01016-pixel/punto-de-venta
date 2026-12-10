@@ -9,6 +9,7 @@ import {
   upsertProduct,
   voidSale as voidSaleRequest,
 } from './lib/api'
+import { isSubscriptionExpired, SUBSCRIPTION_EXPIRED_SELL_MESSAGE } from './lib/entitlements'
 import { roundMoney } from './lib/format'
 import {
   applyOptimisticStock,
@@ -75,8 +76,12 @@ function syncCartState(
 }
 
 export function StoreProvider({ children }: { children: ReactNode }) {
-  const { business } = useAuth()
+  const { business, entitlements } = useAuth()
   const businessId = business?.id ?? null
+  const subscriptionExpired = isSubscriptionExpired(
+    entitlements?.status ?? 'free',
+    entitlements?.subscriptionEndsAt ?? null,
+  )
   const [status, setStatus] = useState<StoreStatus>(() => (isSupabaseConfigured ? 'loading' : 'missing-config'))
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
@@ -297,10 +302,13 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       input: CheckoutInput,
       clientId?: string,
     ): CheckoutResult => {
+      if (subscriptionExpired) {
+        return { ok: false, error: SUBSCRIPTION_EXPIRED_SELL_MESSAGE }
+      }
       if (input.adminPin) {
         return {
           ok: false,
-          error: 'Ese descuento necesita PIN de admin: esperá a recuperar la conexión',
+          error: 'Ese descuento necesita contraseña de admin: esperá a recuperar la conexión',
         }
       }
 
@@ -328,6 +336,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     }
 
     const addToCart = (productId: string): CartResult => {
+      if (subscriptionExpired) return { ok: false, error: SUBSCRIPTION_EXPIRED_SELL_MESSAGE }
       const product = productsRef.current.find((item) => item.id === productId)
       if (!product) return { ok: false, error: 'Ese producto no está en el catálogo' }
       const current = cartRef.current.find((line) => line.productId === productId)?.quantity ?? 0
@@ -349,6 +358,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       const product = productsRef.current.find((item) => item.id === productId)
       if (!product) return { ok: false, error: 'Ese producto no está en el catálogo' }
       const requested = Math.floor(quantity)
+      if (requested > 0 && subscriptionExpired) {
+        return { ok: false, error: SUBSCRIPTION_EXPIRED_SELL_MESSAGE }
+      }
       if (requested <= 0) {
         cartRef.current = cartRef.current.filter((line) => line.productId !== productId)
         setCart(cartRef.current)
@@ -418,6 +430,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     }
 
     const checkout = async (input: CheckoutInput): Promise<CheckoutResult> => {
+      if (subscriptionExpired) return { ok: false, error: SUBSCRIPTION_EXPIRED_SELL_MESSAGE }
       const currentCart = cartRef.current
       if (currentCart.length === 0) return { ok: false, error: 'El ticket está vacío' }
 
@@ -538,6 +551,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     syncPending,
     setQueue,
     businessId,
+    subscriptionExpired,
   ])
 
   return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>

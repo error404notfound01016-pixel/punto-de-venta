@@ -603,6 +603,10 @@ export type Database = {
         }
         Returns: Json
       }
+      get_business_entitlements: {
+        Args: Record<string, never>
+        Returns: Json
+      }
     }
     Enums: {
       staff_role: 'admin' | 'cajero'

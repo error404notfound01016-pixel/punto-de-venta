@@ -28,6 +28,12 @@ export function formatDateTime(iso: string): string {
   }).format(new Date(iso))
 }
 
+export function formatDate(iso: string): string {
+  return new Intl.DateTimeFormat('es-AR', {
+    dateStyle: 'medium',
+  }).format(new Date(iso))
+}
+
 export function isToday(iso: string, now = new Date()): boolean {
   const date = new Date(iso)
   return (

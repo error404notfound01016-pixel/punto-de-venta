@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useAuth } from '../auth-context'
 import { isValidPin, normalizePin, roleLabel, type StaffAdminRow, type StaffRole } from '../lib/auth'
+import { useEntitlements } from '../use-entitlements'
 import { listStaffAdmin, upsertStaff } from '../lib/auth-api'
 import { btnGhost, btnPrimary, chip, fieldInput, fieldLabel } from '../lib/ui'
 
 export function StaffUsersPanel() {
   const { staff: current, busy: authBusy } = useAuth()
+  const entitlements = useEntitlements()
   const [rows, setRows] = useState<StaffAdminRow[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -13,6 +15,11 @@ export function StaffUsersPanel() {
   const [editing, setEditing] = useState<Partial<StaffAdminRow> | null>(null)
   const [pin, setPin] = useState('')
   const [saving, setSaving] = useState(false)
+  const activeCount = rows.filter((row) => row.active).length
+  const atStaffLimit =
+    !entitlements.can('unlimited_staff') &&
+    entitlements.staffLimit != null &&
+    activeCount >= entitlements.staffLimit
 
   const refresh = useCallback(async () => {
     setLoading(true)
@@ -31,6 +38,11 @@ export function StaffUsersPanel() {
   }, [refresh])
 
   const openCreate = () => {
+    if (atStaffLimit) {
+      setError(entitlements.upgradeMessage('unlimited_staff'))
+      setNotice(null)
+      return
+    }
     setEditing({ name: '', role: 'cajero', active: true })
     setPin('')
     setError(null)
@@ -53,11 +65,11 @@ export function StaffUsersPanel() {
       return
     }
     if (!editing.id && !isValidPin(pin)) {
-      setError('El PIN tiene que tener entre 4 y 6 dígitos')
+      setError('La contraseña tiene que tener entre 4 y 32 caracteres, sin espacios')
       return
     }
     if (pin && !isValidPin(pin)) {
-      setError('El PIN tiene que tener entre 4 y 6 dígitos')
+      setError('La contraseña tiene que tener entre 4 y 32 caracteres, sin espacios')
       return
     }
     setSaving(true)
@@ -84,11 +96,18 @@ export function StaffUsersPanel() {
   return (
     <div className="flex max-w-2xl flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-sm text-muted">Administradores y cajeros del local. El acceso es con PIN.</p>
+        <p className="text-sm text-muted">
+          Administradores y cajeros del local. El acceso es con contraseña.
+        </p>
         <button type="button" className={btnPrimary()} disabled={loading || saving} onClick={openCreate}>
           Nuevo usuario
         </button>
       </div>
+      {atStaffLimit && (
+        <p className="rounded-[10px] bg-amber-soft px-2.5 py-2 text-sm text-amber" role="status">
+          {entitlements.upgradeMessage('unlimited_staff')}
+        </p>
+      )}
 
       {loading ? (
         <p className="text-sm text-muted">Cargando usuarios…</p>
@@ -159,14 +178,15 @@ export function StaffUsersPanel() {
             </div>
           </div>
           <label className={fieldLabel()}>
-            {editing.id ? 'Nuevo PIN (opcional)' : 'PIN'}
+            {editing.id ? 'Nueva contraseña (opcional)' : 'Contraseña'}
             <input
+              type="password"
               value={pin}
               onChange={(event) => setPin(normalizePin(event.target.value))}
-              inputMode="numeric"
               autoComplete="new-password"
-              className={fieldInput('tracking-[0.3em]')}
-              placeholder={editing.id ? 'Dejar vacío para no cambiar' : '4 a 6 dígitos'}
+              maxLength={32}
+              className={fieldInput()}
+              placeholder={editing.id ? 'Dejar vacío para no cambiar' : '4 a 32 caracteres'}
               onKeyDown={(event) => {
                 if (event.key === 'Enter') {
                   event.preventDefault()

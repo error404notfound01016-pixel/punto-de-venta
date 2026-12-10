@@ -5,10 +5,13 @@ import { applyInventoryCount } from '../lib/stock-api'
 import { cn } from '../lib/cn'
 import { btnGhost, btnPrimary, chip, fieldInput, fieldLabel, panel } from '../lib/ui'
 import { useStore } from '../store-context'
+import { useEntitlements } from '../use-entitlements'
 import type { Product } from '../types'
 
 export function InventoryView() {
   const { products, refresh, busy } = useStore()
+  const entitlements = useEntitlements()
+  const canInventory = entitlements.can('inventory')
   const [query, setQuery] = useState('')
   const [category, setCategory] = useState<string | 'all'>('all')
   const [diffsOnly, setDiffsOnly] = useState(false)
@@ -65,7 +68,7 @@ export function InventoryView() {
   }, [products, draft])
 
   const diffLines = countedLines.filter((line) => line.diff !== 0)
-  const locked = busy || saving
+  const locked = busy || saving || !canInventory
 
   const setCounted = (productId: string, value: string) => {
     const next = value.replace(/\D/g, '')
@@ -160,6 +163,12 @@ export function InventoryView() {
           </button>
         </div>
       </div>
+
+      {!canInventory && (
+        <p className="rounded-[10px] bg-amber-soft px-2.5 py-2 text-sm text-amber" role="status">
+          {entitlements.upgradeMessage('inventory')} Revisá Configuración → Plan.
+        </p>
+      )}
 
       <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
         <p className={panel('px-3.5 py-3')}>

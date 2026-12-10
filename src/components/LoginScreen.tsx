@@ -2,9 +2,11 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { useAuth } from '../auth-context'
 import {
   isValidBusinessCode,
+  isValidPin,
   loadRememberedBusinessCode,
   normalizeBusinessCodeInput,
   normalizePin,
+  PASSWORD_HINT,
   rememberBusinessCode,
   roleLabel,
   type BusinessInfo,
@@ -13,8 +15,6 @@ import {
 import { listStaffForLogin, requestStaffPinReset, resolveBusiness } from '../lib/auth-api'
 import { btnGhost, btnPrimary, chip, fieldInput, fieldLabel, panel } from '../lib/ui'
 import { CreateBusinessScreen } from './CreateBusinessScreen'
-
-const PAD = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '', '0', '⌫'] as const
 
 type Step = 'code' | 'user' | 'pin' | 'create'
 
@@ -97,9 +97,9 @@ export function LoginScreen() {
     setResettingPin(true)
     try {
       const result = await requestStaffPinReset({ businessCode, staffId })
-      setInfo(`Te enviamos un PIN nuevo a ${result.sentTo}`)
+      setInfo(`Te enviamos una contraseña nueva a ${result.sentTo}`)
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'No se pudo enviar el PIN')
+      setError(err instanceof Error ? err.message : 'No se pudo enviar la contraseña')
     } finally {
       setResettingPin(false)
     }
@@ -109,7 +109,7 @@ export function LoginScreen() {
     if (busy || loadingList || resettingPin) return
     const code = normalizeBusinessCodeInput(codeInput)
     if (!isValidBusinessCode(code)) {
-      setError('Ingresá el código del negocio para recuperar el PIN')
+      setError('Ingresá el código del negocio para recuperar la contraseña')
       return
     }
     setError(null)
@@ -140,9 +140,9 @@ export function LoginScreen() {
       }
       setSelectedId(adminList[0]?.id ?? null)
       setStep('user')
-      setInfo('Elegí el administrador y tocá “Olvidé mi PIN” para enviarte un PIN nuevo.')
+      setInfo('Elegí el administrador y tocá “Olvidé mi contraseña” para enviarte una nueva.')
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'No se pudo recuperar el PIN')
+      setError(err instanceof Error ? err.message : 'No se pudo recuperar la contraseña')
     } finally {
       setLoadingList(false)
     }
@@ -152,7 +152,7 @@ export function LoginScreen() {
     if (!business) return
     const target = selected?.role === 'admin' ? selected : admins[0]
     if (!target) {
-      setError('Elegí un administrador para recuperar el PIN')
+      setError('Elegí un administrador para recuperar la contraseña')
       return
     }
     if (selected?.id !== target.id) {
@@ -160,7 +160,7 @@ export function LoginScreen() {
       setStep('pin')
     }
     const confirmed = window.confirm(
-      'Te vamos a enviar un PIN nuevo al email del administrador. El PIN actual deja de servir. ¿Continuar?',
+      'Te vamos a enviar una contraseña nueva al email del administrador. La actual deja de servir. ¿Continuar?',
     )
     if (!confirmed) return
     await sendPinReset(target.id, business.code)
@@ -171,8 +171,8 @@ export function LoginScreen() {
       setError('Elegí un usuario')
       return
     }
-    if (nextPin.length < 4) {
-      setError('El PIN tiene que tener entre 4 y 6 dígitos')
+    if (!isValidPin(nextPin)) {
+      setError(PASSWORD_HINT)
       return
     }
     setError(null)
@@ -187,19 +187,8 @@ export function LoginScreen() {
   }
 
   const applyPin = (next: string) => {
-    const normalized = normalizePin(next)
     setError(null)
-    setPin(normalized)
-    if (normalized.length === 6) {
-      window.setTimeout(() => {
-        void submitPin(normalized)
-      }, 0)
-    }
-  }
-
-  const pushDigit = (digit: string) => {
-    applyPin(pin + digit)
-    pinRef.current?.focus()
+    setPin(normalizePin(next))
   }
 
   const goBackToCode = () => {
@@ -259,7 +248,7 @@ export function LoginScreen() {
             disabled={busy || loadingList || resettingPin || codeInput.length < 3}
             onClick={() => void forgotPinFromCode()}
           >
-            {resettingPin ? 'Enviando PIN…' : 'Olvidé mi PIN'}
+            {resettingPin ? 'Enviando…' : 'Olvidé mi contraseña'}
           </button>
 
           <button
@@ -288,12 +277,12 @@ export function LoginScreen() {
             {business?.name ? ` · ${business.name}` : ''}
           </p>
           <h1 className="mt-1 text-2xl font-bold tracking-tight">
-            {step === 'pin' ? 'Ingresar PIN' : 'Elegí tu usuario'}
+            {step === 'pin' ? 'Ingresar contraseña' : 'Elegí tu usuario'}
           </h1>
           <p className="mt-1 text-sm text-muted">
             {step === 'pin'
-              ? 'Ingresá el PIN con el teclado o los botones.'
-              : 'Después vas a ingresar tu PIN.'}
+              ? 'Letras, números o símbolos (4 a 32 caracteres).'
+              : 'Después vas a ingresar tu contraseña.'}
           </p>
         </div>
 
@@ -324,62 +313,26 @@ export function LoginScreen() {
         )}
 
         {step === 'pin' && (
-          <>
-            <label className={fieldLabel()}>
-              PIN
-              <input
-                ref={pinRef}
-                type="password"
-                inputMode="numeric"
-                autoComplete="one-time-code"
-                value={pin}
-                maxLength={6}
-                disabled={busy}
-                onChange={(event) => applyPin(event.target.value)}
-                onKeyDown={(event) => {
-                  if (event.key === 'Enter') {
-                    event.preventDefault()
-                    void submitPin()
-                  }
-                }}
-                className={fieldInput('text-center text-2xl tracking-[0.4em]')}
-                aria-label="PIN"
-              />
-            </label>
-
-            <div className="grid grid-cols-3 gap-2">
-              {PAD.map((key, index) => {
-                if (key === '') return <span key={`empty-${index}`} />
-                if (key === '⌫') {
-                  return (
-                    <button
-                      key="back"
-                      type="button"
-                      className={btnGhost('min-h-14 text-xl')}
-                      disabled={busy || pin.length === 0}
-                      onClick={() => {
-                        applyPin(pin.slice(0, -1))
-                        pinRef.current?.focus()
-                      }}
-                    >
-                      ⌫
-                    </button>
-                  )
+          <label className={fieldLabel()}>
+            Contraseña
+            <input
+              ref={pinRef}
+              type="password"
+              autoComplete="current-password"
+              value={pin}
+              maxLength={32}
+              disabled={busy}
+              onChange={(event) => applyPin(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter') {
+                  event.preventDefault()
+                  void submitPin()
                 }
-                return (
-                  <button
-                    key={key}
-                    type="button"
-                    className={btnGhost('min-h-14 text-xl font-bold')}
-                    disabled={busy || pin.length >= 6}
-                    onClick={() => pushDigit(key)}
-                  >
-                    {key}
-                  </button>
-                )
-              })}
-            </div>
-          </>
+              }}
+              className={fieldInput()}
+              aria-label="Contraseña"
+            />
+          </label>
         )}
 
         {info && (
@@ -401,7 +354,7 @@ export function LoginScreen() {
             disabled={busy || resettingPin || (step === 'pin' && !selectedIsAdmin)}
             onClick={() => void forgotPinForSelected()}
           >
-            {resettingPin ? 'Enviando PIN…' : 'Olvidé mi PIN'}
+            {resettingPin ? 'Enviando…' : 'Olvidé mi contraseña'}
           </button>
         )}
 
@@ -413,7 +366,7 @@ export function LoginScreen() {
             <button
               type="button"
               className={btnPrimary('flex-1 min-h-12')}
-              disabled={busy || !selected || pin.length < 4}
+              disabled={busy || !selected || !isValidPin(pin)}
               onClick={() => void submitPin()}
             >
               {busy ? 'Entrando…' : 'Entrar'}

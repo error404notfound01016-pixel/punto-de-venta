@@ -1,6 +1,7 @@
 import { createContext, useContext } from 'react'
 import type { StaffUser } from './lib/auth'
 import type { BusinessInfo } from './lib/auth'
+import type { BusinessEntitlements } from './lib/entitlements'
 
 export type AuthStatus =
   | 'loading'
@@ -16,6 +17,7 @@ export type AuthValue = {
   busy: boolean
   staff: StaffUser | null
   business: BusinessInfo | null
+  entitlements: BusinessEntitlements | null
   isAdmin: boolean
   refresh: () => Promise<void>
   login: (staffId: string, pin: string) => Promise<void>

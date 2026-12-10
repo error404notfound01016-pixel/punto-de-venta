@@ -31,7 +31,7 @@ export function AuditView() {
         <div>
           <h1 className="text-xl font-bold tracking-tight">Auditoría</h1>
           <p className="max-w-[52ch] text-sm text-muted">
-            Quién anuló ventas, ajustó stock o cambió / reseteó un PIN.
+            Quién anuló ventas, ajustó stock o cambió / reseteó una contraseña.
           </p>
         </div>
         <button type="button" className={btnGhost()} disabled={loading} onClick={() => void load()}>

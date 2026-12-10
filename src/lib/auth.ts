@@ -1,3 +1,5 @@
+import type { BusinessEntitlements } from './entitlements'
+
 export type StaffRole = 'admin' | 'cajero'
 
 export type StaffUser = {
@@ -22,6 +24,7 @@ export type AuthSession = {
   expiresAt: string
   staff: StaffUser
   business: BusinessInfo
+  entitlements: BusinessEntitlements
 }
 
 export const BUSINESS_CODE_STORAGE_KEY = 'ventas.businessCode'
@@ -34,13 +37,16 @@ export function roleLabel(role: StaffRole): string {
   return role === 'admin' ? 'Administrador' : 'Cajero'
 }
 
+/** Contraseña: ASCII printable sin espacios, máx. 32. */
 export function normalizePin(raw: string): string {
-  return raw.replace(/\D/g, '').slice(0, 6)
+  return raw.replace(/\s/g, '').slice(0, 32)
 }
 
 export function isValidPin(pin: string): boolean {
-  return /^\d{4,6}$/.test(pin)
+  return /^[\x21-\x7E]{4,32}$/.test(pin)
 }
+
+export const PASSWORD_HINT = 'Entre 4 y 32 caracteres, sin espacios'
 
 export function normalizeBusinessCodeInput(raw: string): string {
   return raw.replace(/[^A-Za-z0-9]/g, '').toUpperCase().slice(0, 16)

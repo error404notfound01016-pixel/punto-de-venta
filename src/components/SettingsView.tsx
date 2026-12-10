@@ -3,6 +3,8 @@ import { useAuth } from '../auth-context'
 import { cn } from '../lib/cn'
 import { getBusinessRecoveryEmail, updateBusinessRecoveryEmail } from '../lib/auth-api'
 import { isValidEmail, normalizeEmailInput } from '../lib/auth'
+import { subscriptionEndsSummary } from '../lib/entitlements'
+import { formatDate } from '../lib/format'
 import {
   CASHIER_PERMISSION_FIELDS,
   normalizeCategoryName,
@@ -23,13 +25,23 @@ import {
 } from '../lib/theme'
 import { btnGhost, btnPrimary, chip, fieldInput, fieldLabel, panel } from '../lib/ui'
 import { useSettings } from '../settings-context'
+import { useEntitlements } from '../use-entitlements'
 import { PAYMENT_METHODS, type PaymentMethod } from '../types'
 import { StaffUsersPanel } from './StaffUsersPanel'
 
-type SettingsSection = 'general' | 'caja' | 'pagos' | 'productos' | 'estilos' | 'permisos' | 'usuarios'
+type SettingsSection =
+  | 'general'
+  | 'plan'
+  | 'caja'
+  | 'pagos'
+  | 'productos'
+  | 'estilos'
+  | 'permisos'
+  | 'usuarios'
 
 const SECTIONS: { id: SettingsSection; label: string; description: string; adminOnly?: boolean }[] = [
   { id: 'general', label: 'General', description: 'Nombre y datos del negocio' },
+  { id: 'plan', label: 'Plan', description: 'Free, prueba y Pro', adminOnly: true },
   { id: 'caja', label: 'Caja', description: 'Comportamiento del mostrador' },
   { id: 'pagos', label: 'Pagos', description: 'Medios de cobro habilitados' },
   { id: 'productos', label: 'Productos', description: 'Catálogo y stock' },
@@ -40,11 +52,12 @@ const SECTIONS: { id: SettingsSection; label: string; description: string; admin
     description: 'Qué puede ver y hacer el rol cajero',
     adminOnly: true,
   },
-  { id: 'usuarios', label: 'Usuarios', description: 'PIN y roles del personal', adminOnly: true },
+  { id: 'usuarios', label: 'Usuarios', description: 'Contraseñas y roles del personal', adminOnly: true },
 ]
 
 export function SettingsView() {
   const { isAdmin } = useAuth()
+  const entitlements = useEntitlements()
   const { settings, updateSettings, resetSettings, busy } = useSettings()
   const visibleSections = useMemo(
     () => SECTIONS.filter((item) => isAdmin || !item.adminOnly),
@@ -229,7 +242,7 @@ export function SettingsView() {
       draft.requirePinAbovePercent < 0 ||
       draft.requirePinAbovePercent > 100
     ) {
-      setError('El umbral de PIN tiene que estar entre 0 y 100')
+      setError('El umbral de contraseña admin tiene que estar entre 0 y 100')
       setSection('caja')
       return
     }
@@ -275,7 +288,7 @@ export function SettingsView() {
         <div>
           <h1 className="text-xl font-bold tracking-tight">Configuración</h1>
           <p className="max-w-[52ch] text-sm text-muted">
-            Ajustes del punto de venta. Se guardan en Supabase y aplican a todas las cajas.
+            Ajustes del punto de venta.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -387,13 +400,73 @@ export function SettingsView() {
                     inputMode="email"
                     maxLength={160}
                     disabled={emailLoading}
-                    placeholder={emailLoading ? 'Cargando…' : 'para “Olvidé mi PIN”'}
+                    placeholder={emailLoading ? 'Cargando…' : 'para “Olvidé mi contraseña”'}
                     className={fieldInput()}
                   />
                   <span className="mt-1 block text-xs font-normal text-muted">
-                    Opcional. Se usa para enviar un PIN nuevo al administrador.
+                    Opcional. Se usa para enviar una contraseña nueva al administrador.
                   </span>
                 </label>
+              )}
+            </SettingsBlock>
+          )}
+
+          {section === 'plan' && isAdmin && (
+            <SettingsBlock>
+              <div className="rounded-2xl border border-line bg-card px-4 py-4">
+                <p className="text-xs font-bold tracking-[0.12em] text-muted uppercase">Plan actual</p>
+                <p className="mt-1 text-2xl font-bold tracking-tight">{entitlements.statusLabel}</p>
+                {entitlements.isTrial && entitlements.trialDaysLeft != null && (
+                  <p className="mt-1 text-sm text-muted">
+                    {entitlements.trialDaysLeft === 0
+                      ? 'La prueba termina hoy.'
+                      : `Quedan ${entitlements.trialDaysLeft} día${entitlements.trialDaysLeft === 1 ? '' : 's'} de prueba.`}
+                  </p>
+                )}
+                {entitlements.status === 'free' && (
+                  <p className="mt-1 text-sm text-muted">
+                    Plan Free: hasta 2 usuarios. Inventario, auditoría y exportes son Pro.
+                  </p>
+                )}
+                {entitlements.isPro && (
+                  <>
+                    <p className="mt-1 text-sm text-muted">Tenés acceso completo a todas las funciones.</p>
+                    {entitlements.subscriptionEndsAt ? (
+                      <p className="mt-2 text-sm font-medium text-ink">
+                        {subscriptionEndsSummary(entitlements.subscriptionEndsAt, formatDate)}
+                      </p>
+                    ) : (
+                      <p className="mt-2 text-sm text-muted">Sin fecha de vencimiento cargada.</p>
+                    )}
+                  </>
+                )}
+              </div>
+
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div className="rounded-2xl border border-line bg-white px-3.5 py-3">
+                  <strong className="text-sm">Free</strong>
+                  <ul className="mt-2 list-disc space-y-1 pl-4 text-xs text-muted">
+                    <li>Caja, productos, ventas, turnos</li>
+                    <li>Anular, descuentos, ajuste de stock</li>
+                    <li>Hasta 2 usuarios activos</li>
+                  </ul>
+                </div>
+                <div className="rounded-2xl border border-brand/30 bg-brand-soft px-3.5 py-3">
+                  <strong className="text-sm text-brand-dark">Pro</strong>
+                  <ul className="mt-2 list-disc space-y-1 pl-4 text-xs text-brand-dark/80">
+                    <li>Usuarios ilimitados</li>
+                    <li>Inventario físico</li>
+                    <li>Auditoría</li>
+                    <li>Exportes CSV / Excel / PDF</li>
+                  </ul>
+                </div>
+              </div>
+
+              {!entitlements.hasProAccess && (
+                <p className="rounded-[10px] bg-amber-soft px-2.5 py-2 text-sm text-amber" role="status">
+                  El pago online llega pronto. Por ahora el upgrade a Pro se habilita a mano en el
+                  servidor (`plan = &apos;pro&apos;`).
+                </p>
               )}
             </SettingsBlock>
           )}
@@ -499,7 +572,7 @@ export function SettingsView() {
                 <span>
                   <span className="block text-sm">Permitir descuentos al cobrar</span>
                   <span className="mt-0.5 block text-xs text-muted">
-                    Porcentaje o monto en el ticket, con tope y PIN de administrador si corresponde.
+                    Porcentaje o monto en el ticket, con tope y contraseña de administrador si corresponde.
                   </span>
                 </span>
               </label>
@@ -520,7 +593,7 @@ export function SettingsView() {
                     />
                   </label>
                   <label className={fieldLabel()}>
-                    Pedir PIN admin arriba de (%)
+                    Pedir contraseña admin arriba de (%)
                     <input
                       value={String(draft.requirePinAbovePercent)}
                       onChange={(event) => {
@@ -533,8 +606,8 @@ export function SettingsView() {
                       className={fieldInput()}
                     />
                     <span className="text-xs text-muted">
-                      El cajero puede descontar hasta este porcentaje sin PIN. Si ya es admin, no pide
-                      PIN.
+                      El cajero puede descontar hasta este porcentaje sin contraseña. Si ya es admin,
+                      no la pide.
                     </span>
                   </label>
                 </>

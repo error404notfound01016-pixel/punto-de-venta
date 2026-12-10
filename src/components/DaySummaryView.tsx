@@ -6,9 +6,12 @@ import { formatMoney, stockLabel } from '../lib/format'
 import { cn } from '../lib/cn'
 import { panel } from '../lib/ui'
 import { useStore } from '../store-context'
+import { useEntitlements } from '../use-entitlements'
 
 export function DaySummaryView() {
   const { sales, products } = useStore()
+  const entitlements = useEntitlements()
+  const canExport = entitlements.can('export')
   const summary = useMemo(() => buildDaySummary(sales, products), [sales, products])
   const [notice, setNotice] = useState<string | null>(null)
 
@@ -19,20 +22,24 @@ export function DaySummaryView() {
           <h1 className="text-xl font-bold tracking-tight">Resumen del día</h1>
           <p className="text-sm capitalize text-muted">{summary.dateLabel}</p>
         </div>
-        <ExportFormatButton
-          label="Exportar"
-          variant="ghost"
-          onExport={(format) => {
-            exportDaySummary(sales, products, format)
-            setNotice(
-              format === 'csv'
-                ? 'Resumen exportado en CSV.'
-                : format === 'excel'
-                  ? 'Resumen exportado en Excel.'
-                  : 'Resumen exportado en PDF.',
-            )
-          }}
-        />
+        {canExport ? (
+          <ExportFormatButton
+            label="Exportar"
+            variant="ghost"
+            onExport={(format) => {
+              exportDaySummary(sales, products, format)
+              setNotice(
+                format === 'csv'
+                  ? 'Resumen exportado en CSV.'
+                  : format === 'excel'
+                    ? 'Resumen exportado en Excel.'
+                    : 'Resumen exportado en PDF.',
+              )
+            }}
+          />
+        ) : (
+          <p className="text-sm text-muted">{entitlements.upgradeMessage('export')}</p>
+        )}
       </div>
       {notice && (
         <p className="rounded-[10px] bg-brand-soft px-2.5 py-2 text-brand-dark" role="status">

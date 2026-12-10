@@ -48,11 +48,11 @@ export function CreateBusinessScreen({ onCancel }: CreateBusinessScreenProps) {
       return
     }
     if (!isValidPin(pin)) {
-      setError('El PIN tiene que tener entre 4 y 6 dígitos')
+      setError('La contraseña tiene que tener entre 4 y 32 caracteres, sin espacios')
       return
     }
     if (pin !== pinConfirm) {
-      setError('Los PIN no coinciden')
+      setError('Las contraseñas no coinciden')
       return
     }
     setError(null)
@@ -74,8 +74,8 @@ export function CreateBusinessScreen({ onCancel }: CreateBusinessScreenProps) {
           <p className="text-xs font-bold tracking-[0.12em] text-muted uppercase">Nuevo negocio</p>
           <h1 className="mt-1 text-2xl font-bold tracking-tight">Crear negocio</h1>
           <p className="mt-1 text-sm text-muted">
-            Elegí un código único, el nombre del local y el administrador con PIN de 4 a 6 dígitos. El
-            email es opcional y sirve para recuperar el PIN.
+            Elegí un código único, el nombre del local y el administrador con contraseña (4 a 32
+            caracteres). El email es opcional y sirve para recuperarla.
           </p>
         </div>
 
@@ -122,30 +122,32 @@ export function CreateBusinessScreen({ onCancel }: CreateBusinessScreenProps) {
             autoComplete="email"
             inputMode="email"
             maxLength={160}
-            placeholder="para recuperar el PIN"
+            placeholder="para recuperar la contraseña"
             className={fieldInput()}
           />
         </label>
 
         <label className={fieldLabel()}>
-          PIN
+          Contraseña
           <input
+            type="password"
             value={pin}
             onChange={(event) => setPin(normalizePin(event.target.value))}
-            inputMode="numeric"
             autoComplete="new-password"
-            className={fieldInput('tracking-[0.3em]')}
+            maxLength={32}
+            className={fieldInput()}
           />
         </label>
 
         <label className={fieldLabel()}>
-          Repetir PIN
+          Repetir contraseña
           <input
+            type="password"
             value={pinConfirm}
             onChange={(event) => setPinConfirm(normalizePin(event.target.value))}
-            inputMode="numeric"
             autoComplete="new-password"
-            className={fieldInput('tracking-[0.3em]')}
+            maxLength={32}
+            className={fieldInput()}
           />
         </label>
 

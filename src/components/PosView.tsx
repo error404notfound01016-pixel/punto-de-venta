@@ -11,6 +11,7 @@ import { btnGhost, btnPrimary, chip } from '../lib/ui'
 import { useSettings } from '../settings-context'
 import { useShift } from '../shift-context'
 import { useStore } from '../store-context'
+import { useEntitlements } from '../use-entitlements'
 import type { Product } from '../types'
 
 const SAMPLE_BARCODES = ['7791001000017', '7791001000062', '7791001000048']
@@ -23,6 +24,7 @@ export function PosView({ onRequestOpenShift }: { onRequestOpenShift?: () => voi
     useStore()
   const { settings } = useSettings()
   const { isOpen: shiftIsOpen } = useShift()
+  const { subscriptionExpired, sellBlockedMessage } = useEntitlements()
   const shiftOpen = !settings.cashShiftsEnabled || shiftIsOpen
   const [query, setQuery] = useState('')
   const [category, setCategory] = useState('Todas')
@@ -32,16 +34,27 @@ export function PosView({ onRequestOpenShift }: { onRequestOpenShift?: () => voi
   const [draftBarcode, setDraftBarcode] = useState<string | null>(null)
   const [confirmClear, setConfirmClear] = useState(false)
   const kioskEnabled = settings.kioskModeEnabled
-  const kioskBlocked = charging || draftBarcode != null || confirmClear
+  const kioskBlocked = charging || draftBarcode != null || confirmClear || subscriptionExpired
 
   const startCharge = useCallback(() => {
+    if (subscriptionExpired) {
+      setNotice({ tone: 'error', text: sellBlockedMessage ?? 'Tu suscripción Pro venció.' })
+      return
+    }
     if (settings.cashShiftsEnabled && !shiftIsOpen) {
       onRequestOpenShift?.()
       return
     }
     if (itemCount === 0) return
     setCharging(true)
-  }, [itemCount, onRequestOpenShift, settings.cashShiftsEnabled, shiftIsOpen])
+  }, [
+    itemCount,
+    onRequestOpenShift,
+    sellBlockedMessage,
+    settings.cashShiftsEnabled,
+    shiftIsOpen,
+    subscriptionExpired,
+  ])
 
   const startClear = useCallback(() => {
     if (itemCount === 0) return
@@ -91,6 +104,10 @@ export function PosView({ onRequestOpenShift }: { onRequestOpenShift?: () => voi
   const clearNotice = useCallback(() => setNotice(null), [])
 
   const finishAdd = (product: Product) => {
+    if (subscriptionExpired) {
+      setNotice({ tone: 'error', text: sellBlockedMessage ?? 'Tu suscripción Pro venció.' })
+      return false
+    }
     const result = addToCart(product.id)
     if (!result.ok) {
       setNotice({ tone: 'error', text: result.error })
@@ -162,6 +179,12 @@ export function PosView({ onRequestOpenShift }: { onRequestOpenShift?: () => voi
         </div>
       )}
 
+      {subscriptionExpired && (
+        <div className="rounded-2xl border border-amber/40 bg-amber-soft px-3.5 py-3 text-sm text-amber">
+          {sellBlockedMessage}
+        </div>
+      )}
+
       {kioskEnabled && !fullscreen && (
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-brand bg-brand-soft px-3.5 py-3">
           <p className="text-sm text-brand-dark">
@@ -219,7 +242,12 @@ export function PosView({ onRequestOpenShift }: { onRequestOpenShift?: () => voi
             spellCheck={false}
             className="h-13 min-w-0 flex-1 rounded-xl border border-line bg-white py-0 pr-3.5 pl-11 text-lg text-ink focus:border-brand focus:outline-2 focus:outline-brand-soft"
           />
-          <button type="submit" data-kiosk-allow-focus className={btnPrimary('h-13 shrink-0 px-4.5')}>
+          <button
+            type="submit"
+            data-kiosk-allow-focus
+            className={btnPrimary('h-13 shrink-0 px-4.5')}
+            disabled={subscriptionExpired}
+          >
             Agregar
           </button>
         </div>
@@ -281,7 +309,8 @@ export function PosView({ onRequestOpenShift }: { onRequestOpenShift?: () => voi
             <div className="grid min-h-0 grid-cols-[repeat(auto-fill,minmax(168px,1fr))] gap-2.5 overflow-auto p-3 max-md:overflow-visible">
               {visible.map((product) => {
                 const reserved = inCart(product.id)
-                const blocked = product.stock <= 0 || reserved >= product.stock
+                const blocked =
+                  subscriptionExpired || product.stock <= 0 || reserved >= product.stock
                 return (
                   <button
                     key={product.id}
@@ -427,12 +456,14 @@ export function PosView({ onRequestOpenShift }: { onRequestOpenShift?: () => voi
                   type="button"
                   data-kiosk-allow-focus
                   className={btnPrimary('hidden min-h-13 flex-1 text-lg md:inline-flex')}
-                  disabled={shiftOpen ? itemCount === 0 : false}
+                  disabled={subscriptionExpired || (shiftOpen ? itemCount === 0 : false)}
                   onClick={startCharge}
                 >
-                  {settings.cashShiftsEnabled && !shiftIsOpen
-                    ? 'Abrir caja'
-                    : `Cobrar ${formatMoney(total)}`}
+                  {subscriptionExpired
+                    ? 'Suscripción vencida'
+                    : settings.cashShiftsEnabled && !shiftIsOpen
+                      ? 'Abrir caja'
+                      : `Cobrar ${formatMoney(total)}`}
                 </button>
               </div>
             )}
@@ -446,14 +477,18 @@ export function PosView({ onRequestOpenShift }: { onRequestOpenShift?: () => voi
           type="button"
           data-kiosk-allow-focus
           className={btnPrimary('min-h-12 min-w-35')}
-          disabled={shiftOpen ? itemCount === 0 : false}
+          disabled={subscriptionExpired || (shiftOpen ? itemCount === 0 : false)}
           onClick={startCharge}
         >
-          {settings.cashShiftsEnabled && !shiftIsOpen ? 'Abrir caja' : 'Cobrar'}
+          {subscriptionExpired
+            ? 'Vencida'
+            : settings.cashShiftsEnabled && !shiftIsOpen
+              ? 'Abrir caja'
+              : 'Cobrar'}
         </button>
       </div>
 
-      {charging && (
+      {charging && !subscriptionExpired && (
         <ChargeDialog
           onClose={() => {
             setCharging(false)

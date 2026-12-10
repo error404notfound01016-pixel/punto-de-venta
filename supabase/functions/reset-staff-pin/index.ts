@@ -100,24 +100,24 @@ Deno.serve(async (req) => {
     return jsonResponse({ ok: false, error: "No se pudo preparar el reset de PIN" }, 500)
   }
 
-  const subject = `PIN nuevo — ${payload.business_name ?? "Ventas"}`
+  const subject = `Contraseña nueva — ${payload.business_name ?? "Ventas"}`
   const text = [
     `Hola ${payload.staff_name ?? ""},`.trim(),
     "",
-    `Pediste recuperar el PIN de ${payload.business_name ?? "tu negocio"} (${payload.business_code ?? businessCode}).`,
+    `Pediste recuperar la contraseña de ${payload.business_name ?? "tu negocio"} (${payload.business_code ?? businessCode}).`,
     "",
-    `Tu PIN nuevo es: ${payload.pin}`,
+    `Tu contraseña nueva es: ${payload.pin}`,
     "",
-    "Si no pediste este cambio, iniciá sesión con este PIN y cambiálo desde la configuración de usuarios.",
+    "Si no pediste este cambio, iniciá sesión con esta contraseña y cambiala desde la configuración de usuarios.",
   ].join("\n")
 
   const html = `
     <p>Hola <strong>${escapeHtml(payload.staff_name ?? "")}</strong>,</p>
-    <p>Pediste recuperar el PIN de <strong>${escapeHtml(payload.business_name ?? "tu negocio")}</strong>
+    <p>Pediste recuperar la contraseña de <strong>${escapeHtml(payload.business_name ?? "tu negocio")}</strong>
     (<code>${escapeHtml(payload.business_code ?? businessCode)}</code>).</p>
-    <p>Tu PIN nuevo es:</p>
-    <p style="font-size:28px;letter-spacing:0.25em;font-weight:700">${escapeHtml(payload.pin)}</p>
-    <p style="color:#666;font-size:14px">Si no pediste este cambio, iniciá sesión con este PIN y cambiálo desde usuarios.</p>
+    <p>Tu contraseña nueva es:</p>
+    <p style="font-size:24px;letter-spacing:0.12em;font-weight:700;font-family:ui-monospace,monospace">${escapeHtml(payload.pin)}</p>
+    <p style="color:#666;font-size:14px">Si no pediste este cambio, iniciá sesión con esta contraseña y cambiala desde usuarios.</p>
   `
 
   const resendRes = await fetch("https://api.resend.com/emails", {

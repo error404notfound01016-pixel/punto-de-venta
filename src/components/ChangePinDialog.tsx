@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { changeOwnPin } from '../lib/auth-api'
-import { isValidPin, normalizePin } from '../lib/auth'
+import { isValidPin, normalizePin, PASSWORD_HINT } from '../lib/auth'
 import { btnGhost, btnPrimary, fieldInput, fieldLabel, panel } from '../lib/ui'
 
 type ChangePinDialogProps = {
@@ -19,19 +19,19 @@ export function ChangePinDialog({ onClose }: ChangePinDialogProps) {
     event.preventDefault()
     if (busy) return
     if (!isValidPin(currentPin)) {
-      setError('Ingresá tu PIN actual (4 a 6 dígitos)')
+      setError(`Ingresá tu contraseña actual (${PASSWORD_HINT.toLowerCase()})`)
       return
     }
     if (!isValidPin(newPin)) {
-      setError('El PIN nuevo tiene que tener entre 4 y 6 dígitos')
+      setError(`La contraseña nueva: ${PASSWORD_HINT.toLowerCase()}`)
       return
     }
     if (newPin !== confirmPin) {
-      setError('Los PIN nuevos no coinciden')
+      setError('Las contraseñas nuevas no coinciden')
       return
     }
     if (currentPin === newPin) {
-      setError('El PIN nuevo tiene que ser distinto al actual')
+      setError('La contraseña nueva tiene que ser distinta a la actual')
       return
     }
     setBusy(true)
@@ -41,7 +41,7 @@ export function ChangePinDialog({ onClose }: ChangePinDialogProps) {
         setDone(true)
       })
       .catch((err: unknown) => {
-        setError(err instanceof Error ? err.message : 'No se pudo cambiar el PIN')
+        setError(err instanceof Error ? err.message : 'No se pudo cambiar la contraseña')
         setCurrentPin('')
       })
       .finally(() => setBusy(false))
@@ -51,16 +51,16 @@ export function ChangePinDialog({ onClose }: ChangePinDialogProps) {
     <div className="fixed inset-0 z-50 grid place-items-center bg-ink/45 p-4" role="dialog" aria-modal="true">
       <form className={panel('flex w-full max-w-[400px] flex-col gap-4 p-5')} onSubmit={submit}>
         <div>
-          <h2 className="text-lg font-bold tracking-tight">Cambiar mi PIN</h2>
+          <h2 className="text-lg font-bold tracking-tight">Cambiar mi contraseña</h2>
           <p className="mt-1 text-sm text-muted">
-            Necesitás el PIN actual. El nuevo queda activo de inmediato en esta sesión.
+            Necesitás la contraseña actual. La nueva queda activa de inmediato en esta sesión.
           </p>
         </div>
 
         {done ? (
           <>
             <p className="rounded-[10px] bg-brand-soft px-2.5 py-2 text-brand-dark" role="status">
-              PIN actualizado.
+              Contraseña actualizada.
             </p>
             <button type="button" className={btnPrimary()} onClick={onClose}>
               Cerrar
@@ -69,45 +69,42 @@ export function ChangePinDialog({ onClose }: ChangePinDialogProps) {
         ) : (
           <>
             <label className={fieldLabel()}>
-              PIN actual
+              Contraseña actual
               <input
                 type="password"
-                inputMode="numeric"
                 autoComplete="current-password"
                 value={currentPin}
-                maxLength={6}
+                maxLength={32}
                 autoFocus
                 disabled={busy}
                 onChange={(event) => setCurrentPin(normalizePin(event.target.value))}
-                className={fieldInput('tracking-[0.3em]')}
+                className={fieldInput()}
               />
             </label>
 
             <label className={fieldLabel()}>
-              PIN nuevo
+              Contraseña nueva
               <input
                 type="password"
-                inputMode="numeric"
                 autoComplete="new-password"
                 value={newPin}
-                maxLength={6}
+                maxLength={32}
                 disabled={busy}
                 onChange={(event) => setNewPin(normalizePin(event.target.value))}
-                className={fieldInput('tracking-[0.3em]')}
+                className={fieldInput()}
               />
             </label>
 
             <label className={fieldLabel()}>
-              Repetir PIN nuevo
+              Repetir contraseña nueva
               <input
                 type="password"
-                inputMode="numeric"
                 autoComplete="new-password"
                 value={confirmPin}
-                maxLength={6}
+                maxLength={32}
                 disabled={busy}
                 onChange={(event) => setConfirmPin(normalizePin(event.target.value))}
-                className={fieldInput('tracking-[0.3em]')}
+                className={fieldInput()}
               />
             </label>
 
@@ -122,7 +119,7 @@ export function ChangePinDialog({ onClose }: ChangePinDialogProps) {
                 Cancelar
               </button>
               <button type="submit" className={btnPrimary('flex-1')} disabled={busy}>
-                {busy ? 'Guardando…' : 'Guardar PIN'}
+                {busy ? 'Guardando…' : 'Guardar'}
               </button>
             </div>
           </>

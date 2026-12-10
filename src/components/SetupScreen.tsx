@@ -209,6 +209,26 @@ function MigrationSteps({ includeEnv = false }: { includeEnv?: boolean }) {
               </code>
             </li>
             <li>
+              <code className="rounded-md bg-paper px-1.5 py-0.5 font-mono text-[0.92em]">
+                018_alphanumeric_password.sql
+              </code>
+            </li>
+            <li>
+              <code className="rounded-md bg-paper px-1.5 py-0.5 font-mono text-[0.92em]">
+                019_billing_entitlements.sql
+              </code>
+            </li>
+            <li>
+              <code className="rounded-md bg-paper px-1.5 py-0.5 font-mono text-[0.92em]">
+                020_default_settings_off.sql
+              </code>
+            </li>
+            <li>
+              <code className="rounded-md bg-paper px-1.5 py-0.5 font-mono text-[0.92em]">
+                021_subscription_ends_at.sql
+              </code>
+            </li>
+            <li>
               <code className="rounded-md bg-paper px-1.5 py-0.5 font-mono text-[0.92em]">seed.sql</code> (opcional)
             </li>
           </ul>

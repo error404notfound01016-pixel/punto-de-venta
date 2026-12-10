@@ -9,8 +9,11 @@ import { OpenShiftDialog } from './components/OpenShiftDialog'
 import { PosView } from './components/PosView'
 import { ProductsView } from './components/ProductsView'
 import { AuditView } from './components/AuditView'
+import { InventoryView } from './components/InventoryView'
 import { ReportsMenu } from './components/ReportsMenu'
 import { ReportsView } from './components/ReportsView'
+import { RenewalReminderDialog } from './components/RenewalReminderDialog'
+import { SubscribeDialog } from './components/SubscribeDialog'
 import { SalesView } from './components/SalesView'
 import { SettingsGearButton, SettingsView } from './components/SettingsView'
 import { LoadingScreen } from './components/LoadingScreen'
@@ -18,7 +21,8 @@ import { SetupScreen } from './components/SetupScreen'
 import { ShiftsView } from './components/ShiftsView'
 import { cn } from './lib/cn'
 import { roleLabel } from './lib/auth'
-import { formatMoney } from './lib/format'
+import { subscriptionEndsSummary } from './lib/entitlements'
+import { formatDate, formatMoney } from './lib/format'
 import { useSettings } from './settings-context'
 import { SettingsProvider } from './settings-provider'
 import { ShiftProvider } from './shift-provider'
@@ -26,6 +30,7 @@ import { useShift } from './shift-context'
 import { StoreProvider } from './store'
 import { useStore } from './store-context'
 import { useCanAccess } from './use-can-access'
+import { useEntitlements } from './use-entitlements'
 
 type Screen =
   | 'caja'
@@ -48,6 +53,7 @@ const NAV: { id: Exclude<Screen, 'config' | 'hoy' | 'reportes' | 'inventario'>; 
 function Shell() {
   const auth = useAuth()
   const canAccess = useCanAccess()
+  const entitlements = useEntitlements()
   const store = useStore()
   const shift = useShift()
   const { status: settingsStatus, settings, brandInitial } = useSettings()
@@ -55,10 +61,38 @@ function Shell() {
   const [opening, setOpening] = useState(false)
   const [closing, setClosing] = useState(false)
   const [changingPin, setChangingPin] = useState(false)
+  const [subscribing, setSubscribing] = useState(false)
+  const [renewalOpen, setRenewalOpen] = useState(false)
+  // "Más tarde" solo vale en esta sesión: al volver a loguear se muestra de nuevo.
+  const [renewalDismissed, setRenewalDismissed] = useState(false)
 
   const cashShiftsEnabled = settings.cashShiftsEnabled
   const canTurnos = cashShiftsEnabled && canAccess('turnos')
+  const canInventario = canAccess('inventario')
+  const canAudit = auth.isAdmin && entitlements.can('audit')
+  const needsPaidPlan = !entitlements.isPro
+  const subscriptionDaysLeft = entitlements.subscriptionDaysLeft
+  const subscriptionExpired = entitlements.subscriptionExpired
+  const subscriptionEndsToday =
+    entitlements.isPro && subscriptionDaysLeft != null && subscriptionDaysLeft === 0
+  const subscriptionDueSoon =
+    entitlements.isPro &&
+    subscriptionDaysLeft != null &&
+    subscriptionDaysLeft >= 0 &&
+    subscriptionDaysLeft <= 1
+  const showRenewalReminder =
+    Boolean(auth.business?.id) &&
+    (subscriptionExpired || (subscriptionDueSoon && !renewalDismissed))
+  const shellReady = store.status === 'ready' && settingsStatus === 'ready'
   const reportsActive = screen === 'hoy' || screen === 'reportes' || screen === 'auditoria'
+  const proChipAlert = subscriptionExpired || subscriptionEndsToday
+  const proChipTitle =
+    subscriptionEndsSummary(entitlements.subscriptionEndsAt, formatDate) ?? 'Plan Pro'
+
+  useEffect(() => {
+    if (!shellReady) return
+    if (showRenewalReminder || subscriptionExpired) setRenewalOpen(true)
+  }, [shellReady, showRenewalReminder, subscriptionExpired])
 
   useEffect(() => {
     if (screen === 'caja' && !canAccess('caja')) {
@@ -80,14 +114,14 @@ function Shell() {
     if ((screen === 'hoy' || screen === 'reportes') && !canAccess('reportes')) {
       setScreen(canAccess('caja') ? 'caja' : 'ventas')
     }
-    if (screen === 'auditoria' && !auth.isAdmin) {
+    if (screen === 'auditoria' && !canAudit) {
       setScreen(canAccess('reportes') ? 'hoy' : canAccess('caja') ? 'caja' : 'ventas')
     }
     if (screen === 'config' && !canAccess('config')) setScreen(canAccess('caja') ? 'caja' : 'ventas')
     if (screen === 'turnos' && !canTurnos) setScreen(canAccess('caja') ? 'caja' : 'ventas')
-  }, [auth.isAdmin, canAccess, canTurnos, screen])
+  }, [auth.isAdmin, canAccess, canAudit, canTurnos, screen])
 
-  if (store.status !== 'ready' || settingsStatus !== 'ready') {
+  if (!shellReady) {
     return <SetupScreen />
   }
 
@@ -131,6 +165,49 @@ function Shell() {
                   : settings.tagline}
             </span>
           </p>
+          {needsPaidPlan ? (
+            <button
+              type="button"
+              className="shrink-0 rounded-full border border-cream/15 bg-white/5 px-2.5 py-1 text-[11px] font-medium tracking-wide text-cream/70 transition-colors hover:bg-white/10 hover:text-cream"
+              title="Ver planes y suscribirse"
+              onClick={() => setSubscribing(true)}
+            >
+              {entitlements.isTrial
+                ? entitlements.trialDaysLeft == null
+                  ? 'Prueba'
+                  : entitlements.trialDaysLeft === 0
+                    ? 'Prueba · hoy'
+                    : `Prueba · ${entitlements.trialDaysLeft}d`
+                : entitlements.statusLabel}
+            </button>
+          ) : proChipAlert ? (
+            <button
+              type="button"
+              className="relative shrink-0 rounded-full border border-cream/15 bg-white/5 px-2.5 py-1 text-[11px] font-medium tracking-wide text-cream/70 transition-colors hover:bg-white/10 hover:text-cream"
+              title={proChipTitle}
+              aria-label={
+                subscriptionExpired
+                  ? 'Suscripción Pro vencida. Abrir renovación'
+                  : 'Suscripción Pro vence hoy. Abrir renovación'
+              }
+              onClick={() => setRenewalOpen(true)}
+            >
+              Pro
+              <span
+                className="pointer-events-none absolute -top-1 -right-1 grid size-3.5 place-items-center rounded-full bg-red-600 text-[9px] font-bold leading-none text-white"
+                aria-hidden="true"
+              >
+                !
+              </span>
+            </button>
+          ) : (
+            <span
+              className="shrink-0 rounded-full border border-cream/15 bg-white/5 px-2.5 py-1 text-[11px] font-medium tracking-wide text-cream/70"
+              title={proChipTitle}
+            >
+              Pro
+            </span>
+          )}
         </div>
         <nav className="flex flex-wrap items-center gap-1 rounded-full bg-black/20 p-1" aria-label="Secciones">
           {visibleNav
@@ -149,8 +226,15 @@ function Shell() {
               current={
                 screen === 'hoy' || screen === 'reportes' || screen === 'auditoria' ? screen : null
               }
-              showAudit={auth.isAdmin}
+              showAudit={canAudit}
               onSelect={setScreen}
+            />
+          )}
+          {canInventario && (
+            <NavButton
+              label="Inventario"
+              current={screen === 'inventario'}
+              onClick={() => setScreen('inventario')}
             />
           )}
           {visibleNav
@@ -195,7 +279,7 @@ function Shell() {
             disabled={auth.busy}
             onClick={() => setChangingPin(true)}
           >
-            Mi PIN
+            Mi contraseña
           </button>
         )}
         <button
@@ -235,8 +319,9 @@ function Shell() {
         )}
         {screen === 'hoy' && canAccess('reportes') && <DaySummaryView />}
         {screen === 'reportes' && canAccess('reportes') && <ReportsView />}
-        {screen === 'auditoria' && auth.isAdmin && <AuditView />}
+        {screen === 'auditoria' && canAudit && <AuditView />}
         {screen === 'productos' && canAccess('productos') && <ProductsView />}
+        {screen === 'inventario' && canInventario && <InventoryView />}
         {screen === 'ventas' && canAccess('ventas') && <SalesView />}
         {screen === 'turnos' && canTurnos && <ShiftsView />}
         {screen === 'config' && canAccess('config') && <SettingsView />}
@@ -247,6 +332,26 @@ function Shell() {
         <CloseShiftDialog shift={shift.current} onClose={() => setClosing(false)} />
       )}
       {changingPin && <ChangePinDialog onClose={() => setChangingPin(false)} />}
+      {subscribing && needsPaidPlan && <SubscribeDialog onClose={() => setSubscribing(false)} />}
+      {(renewalOpen || subscriptionExpired) &&
+        entitlements.isPro &&
+        subscriptionDaysLeft != null &&
+        subscriptionDaysLeft <= 1 && (
+          <RenewalReminderDialog
+            daysLeft={subscriptionDaysLeft}
+            locked={subscriptionExpired}
+            onClose={() => {
+              if (subscriptionExpired) return
+              setRenewalDismissed(true)
+              setRenewalOpen(false)
+            }}
+            onRenew={() => {
+              if (subscriptionExpired) return
+              setRenewalDismissed(true)
+            }}
+            onLogout={() => void auth.logout()}
+          />
+        )}
     </div>
   )
 }

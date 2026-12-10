@@ -15,11 +15,14 @@ import { btnGhost, panel } from '../lib/ui'
 import { useSettings } from '../settings-context'
 import { useShift } from '../shift-context'
 import { useStore } from '../store-context'
+import { useEntitlements } from '../use-entitlements'
 
 export function ReportsView() {
   const { sales, products } = useStore()
   const { settings } = useSettings()
   const { current, isOpen } = useShift()
+  const entitlements = useEntitlements()
+  const canExport = entitlements.can('export')
   const [shifts, setShifts] = useState<CashShift[]>([])
   const [selectedShiftId, setSelectedShiftId] = useState<string>('')
   const [notice, setNotice] = useState<string | null>(null)
@@ -51,6 +54,11 @@ export function ReportsView() {
     emptyMessage: string,
     okMessage: (count: number) => string,
   ) => {
+    if (!canExport) {
+      setNotice(null)
+      setError(entitlements.upgradeMessage('export'))
+      return
+    }
     try {
       const count = action(format)
       setError(null)
@@ -74,6 +82,12 @@ export function ReportsView() {
           Elegí el formato al descargar: CSV, Excel o PDF.
         </p>
       </div>
+
+      {!canExport && (
+        <p className="rounded-[10px] bg-amber-soft px-2.5 py-2 text-sm text-amber" role="status">
+          {entitlements.upgradeMessage('export')} Revisá Configuración → Plan.
+        </p>
+      )}
 
       {notice && (
         <p className="rounded-[10px] bg-brand-soft px-2.5 py-2 text-brand-dark" role="status">

@@ -32,9 +32,9 @@ VITE_SUPABASE_ANON_KEY=eyJ...
 npm run dev
 ```
 
-## 4. Recuperación de PIN (Resend)
+## 4. Recuperación de contraseña (Resend)
 
-La función Edge `reset-staff-pin` genera un **PIN nuevo** y lo envía al email del admin.
+La función Edge `reset-staff-pin` genera una **contraseña nueva** (alfanumérica) y la envía al email del admin.
 
 1. Creá cuenta en [resend.com](https://resend.com) (free: 100 emails/día, 3.000/mes).
 2. Verificá un dominio o usá `onboarding@resend.dev` solo para pruebas.
@@ -44,7 +44,7 @@ La función Edge `reset-staff-pin` genera un **PIN nuevo** y lo envía al email 
 npx supabase functions deploy reset-staff-pin --no-verify-jwt
 ```
 
-`--no-verify-jwt` es necesario: la recuperación de PIN se usa **antes** de iniciar sesión.
+`--no-verify-jwt` es necesario: la recuperación de contraseña se usa **antes** de iniciar sesión.
 
 4. Secrets (nunca en el frontend):
 

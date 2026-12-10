@@ -108,7 +108,7 @@ Deno.serve(async (req) => {
       ? testPayerEmail
       : body.payer_email?.trim().toLowerCase() || prep.payer_email
 
-  const reason = `Ventas Pro — ${prep.business_name ?? "negocio"}`
+  const reason = `NivaPOS Pro — ${prep.business_name ?? "negocio"}`
   const payload: Record<string, unknown> = {
     reason,
     external_reference: prep.external_reference,

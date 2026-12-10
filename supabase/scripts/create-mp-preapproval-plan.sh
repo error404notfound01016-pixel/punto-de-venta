@@ -19,7 +19,7 @@ curl -sS -X POST 'https://api.mercadopago.com/preapproval_plan' \
   -H "Authorization: Bearer ${MP_ACCESS_TOKEN}" \
   -H 'Content-Type: application/json' \
   -d "{
-    \"reason\": \"Ventas Pro\",
+    \"reason\": \"NivaPOS Pro\",
     \"auto_recurring\": {
       \"frequency\": 1,
       \"frequency_type\": \"months\",

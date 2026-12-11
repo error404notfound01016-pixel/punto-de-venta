@@ -6,8 +6,8 @@ Usá este listado cuando tengas `MP_ACCESS_TOKEN` de prueba y las Edge Functions
 
 - [ ] Ejecutar `023_mercadopago_billing.sql`
 - [ ] `supabase secrets set` (`MP_ACCESS_TOKEN`, `MP_BACK_URL`, `MP_TRANSACTION_AMOUNT`, `MP_SANDBOX=true`, opcional `MP_WEBHOOK_SECRET`)
-- [ ] Deploy `create-mp-subscription` y `mp-webhook` con `--no-verify-jwt`
-- [ ] Webhook URL en el panel MP apuntando a `.../functions/v1/mp-webhook?secret=...`
+- [ ] Deploy `create-mp-subscription` y `pos-mp-webhook` con `--no-verify-jwt` (proyecto Niva unificado)
+- [ ] Webhook URL en el panel MP apuntando a `.../functions/v1/pos-mp-webhook?secret=...` (secret: `POS_MP_WEBHOOK_SECRET`)
 - [ ] Negocio de prueba con email de recuperación
 
 ## Flujos

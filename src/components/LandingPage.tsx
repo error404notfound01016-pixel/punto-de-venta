@@ -2,7 +2,7 @@ import { useT } from '../i18n-context'
 import { formatProPriceLabel } from '../lib/billing'
 import { APP_NAME, BRAND_FAMILY_MARK, TRIAL_DAYS } from '../lib/brand'
 import { goToPublicRoute } from '../lib/app-route'
-import { btnGhost, btnPrimary } from '../lib/ui'
+import { btnGhost, btnGhostOnDark, btnPrimary } from '../lib/ui'
 import { LanguageSelect } from './LanguageSelect'
 
 type LandingPageProps = {
@@ -19,7 +19,7 @@ export function LandingPage({ onEnter }: LandingPageProps) {
         <p className="font-display text-xl font-bold tracking-tight text-cream sm:text-2xl">{APP_NAME}</p>
         <div className="flex items-center gap-2">
           <LanguageSelect tone="onDark" className="shrink-0" />
-          <button type="button" className={btnGhost('border-white/25 bg-white/10 text-cream hover:border-cream')} onClick={() => onEnter()}>
+          <button type="button" className={btnGhostOnDark('border-white/25')} onClick={() => onEnter()}>
             {t('landing.enter')}
           </button>
           <button type="button" className={btnPrimary('hidden sm:inline-flex')} onClick={() => onEnter({ create: true })}>
@@ -50,12 +50,7 @@ export function LandingPage({ onEnter }: LandingPageProps) {
               >
                 {t('landing.tryDaysFree', { n: TRIAL_DAYS })}
               </button>
-              <a
-                href="#precios"
-                className={btnGhost(
-                  'min-w-[10.5rem] border-white/30 bg-white/10 px-5 py-3 text-base text-cream hover:border-cream',
-                )}
-              >
+              <a href="#precios" className={btnGhostOnDark('min-w-[10.5rem] px-5 py-3 text-base')}>
                 {t('landing.seePro', { price })}
               </a>
             </div>
@@ -176,7 +171,7 @@ export function LandingPage({ onEnter }: LandingPageProps) {
             </button>
             <button
               type="button"
-              className={btnGhost('border-white/30 bg-transparent px-5 py-3 text-cream hover:border-cream')}
+              className={btnGhostOnDark('bg-transparent px-5 py-3')}
               onClick={() => onEnter()}
             >
               {t('landing.haveAccount')}

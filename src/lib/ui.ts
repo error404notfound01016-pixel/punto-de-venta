@@ -16,6 +16,15 @@ export const btnGhost = (extra?: string) =>
     extra,
   )
 
+/** Ghost sobre fondos oscuros (hero/CTA). Sin text-ink para que el cream no pierda por orden CSS. */
+export const btnGhostOnDark = (extra?: string) =>
+  cn(
+    'inline-flex items-center justify-center rounded-xl border border-white/30 bg-white/10 px-3.5 py-2.5 font-bold text-cream transition-colors',
+    'hover:border-cream disabled:cursor-not-allowed disabled:opacity-55',
+    'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cream',
+    extra,
+  )
+
 export const btnDanger = (extra?: string) =>
   cn(
     'inline-flex items-center justify-center rounded-xl bg-transparent px-3.5 py-2.5 font-bold text-danger',

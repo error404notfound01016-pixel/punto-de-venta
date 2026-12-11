@@ -71,7 +71,7 @@ Checkout hospedado + webhooks. El front solo abre el `init_point`; **Pro se acti
 
 ```bash
 npx supabase functions deploy create-mp-subscription --no-verify-jwt
-npx supabase functions deploy mp-webhook --no-verify-jwt
+npx supabase functions deploy pos-mp-webhook --no-verify-jwt
 npx supabase functions deploy sync-mp-subscription --no-verify-jwt
 npx supabase functions deploy cancel-mp-subscription --no-verify-jwt
 ```
@@ -98,7 +98,10 @@ supabase secrets set MP_SANDBOX=true
 
 URL (ajustá el project ref):
 
-`https://<project-ref>.supabase.co/functions/v1/mp-webhook?secret=TU_MP_WEBHOOK_SECRET`
+`https://<project-ref>.supabase.co/functions/v1/pos-mp-webhook?secret=TU_POS_MP_WEBHOOK_SECRET`
+
+> **Niva unificado:** POS y Turnos comparten el proyecto `tyjyffdndinwrmzjtfvu`.
+> Ver `turnero-saas/supabase/NIVA_UNIFIED_DB.md`.
 
 Topics: `subscription_preapproval`, `subscription_authorized_payment` (y payment si aparece).
 

@@ -1,9 +1,24 @@
 import { useCallback, useEffect, useState } from 'react'
-import { auditActionLabel, listAuditEvents, type AuditEvent } from '../lib/audit-api'
+import { useT } from '../i18n-context'
+import {
+  formatAuditSummary,
+  listAuditEvents,
+  type AuditAction,
+  type AuditEvent,
+} from '../lib/audit-api'
 import { formatDateTime } from '../lib/format'
 import { btnGhost, panel } from '../lib/ui'
 
+const AUDIT_ACTION_KEYS: Record<AuditAction, string> = {
+  void_sale: 'audit.voidSale',
+  stock_adjust: 'audit.stockAdjust',
+  inventory_apply: 'audit.inventory',
+  pin_change: 'audit.changedPassword',
+  pin_reset: 'audit.pinResetEmail',
+}
+
 export function AuditView() {
+  const t = useT()
   const [rows, setRows] = useState<AuditEvent[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -14,28 +29,31 @@ export function AuditView() {
     try {
       setRows(await listAuditEvents(150))
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'No se pudo cargar la auditoría')
+      setError(err instanceof Error ? err.message : t('audit.loadFailed'))
       setRows([])
     } finally {
       setLoading(false)
     }
-  }, [])
+  }, [t])
 
   useEffect(() => {
     void load()
   }, [load])
 
+  const actionLabel = (action: string) => {
+    const key = AUDIT_ACTION_KEYS[action as AuditAction]
+    return key ? t(key) : action
+  }
+
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="text-xl font-bold tracking-tight">Auditoría</h1>
-          <p className="max-w-[52ch] text-sm text-muted">
-            Quién anuló ventas, ajustó stock o cambió / reseteó una contraseña.
-          </p>
+          <h1 className="text-xl font-bold tracking-tight">{t('audit.title')}</h1>
+          <p className="max-w-[52ch] text-sm text-muted">{t('audit.help')}</p>
         </div>
         <button type="button" className={btnGhost()} disabled={loading} onClick={() => void load()}>
-          Actualizar
+          {t('common.update')}
         </button>
       </div>
 
@@ -47,9 +65,9 @@ export function AuditView() {
 
       <div className={panel('flex min-h-0 flex-1 flex-col overflow-auto')}>
         {loading ? (
-          <p className="p-4 text-sm text-muted">Cargando eventos…</p>
+          <p className="p-4 text-sm text-muted">{t('audit.loading')}</p>
         ) : rows.length === 0 ? (
-          <p className="p-4 text-sm text-muted">Todavía no hay eventos de auditoría.</p>
+          <p className="p-4 text-sm text-muted">{t('audit.empty')}</p>
         ) : (
           <ul className="divide-y divide-line">
             {rows.map((event) => (
@@ -62,10 +80,10 @@ export function AuditView() {
                 </time>
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-                    <strong className="text-sm">{auditActionLabel(event.action)}</strong>
+                    <strong className="text-sm">{actionLabel(event.action)}</strong>
                     <span className="text-sm text-muted">{event.staffName || '—'}</span>
                   </div>
-                  <p className="text-sm text-ink/90">{event.summary}</p>
+                  <p className="text-sm text-ink/90">{formatAuditSummary(event, t)}</p>
                 </div>
               </li>
             ))}

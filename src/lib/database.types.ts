@@ -329,6 +329,7 @@ export type Database = {
           pin_hash: string
           email: string | null
           pin_reset_at: string | null
+          ui_language: 'es' | 'en'
           active: boolean
           created_at: string
           updated_at: string
@@ -341,6 +342,7 @@ export type Database = {
           pin_hash: string
           email?: string | null
           pin_reset_at?: string | null
+          ui_language?: 'es' | 'en'
           active?: boolean
           created_at?: string
           updated_at?: string
@@ -353,6 +355,7 @@ export type Database = {
           pin_hash?: string
           email?: string | null
           pin_reset_at?: string | null
+          ui_language?: 'es' | 'en'
           active?: boolean
           created_at?: string
           updated_at?: string
@@ -590,6 +593,12 @@ export type Database = {
           p_new_pin: string
         }
         Returns: undefined
+      }
+      update_own_ui_language: {
+        Args: {
+          p_language: string
+        }
+        Returns: string
       }
       staff_allows: {
         Args: {

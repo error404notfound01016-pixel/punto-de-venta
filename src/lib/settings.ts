@@ -1,6 +1,7 @@
 import { PAYMENT_METHODS, type PaymentMethod } from '../types'
 import { DEFAULT_BUSINESS_NAME, DEFAULT_BUSINESS_TAGLINE } from './brand'
 import { DEFAULT_THEME, normalizeTheme, type ThemeColors } from './theme'
+import { DEFAULT_TIMEZONE, normalizeTimeZone } from './timezone'
 
 export type CashierPermissions = {
   caja: boolean
@@ -48,6 +49,8 @@ export const CASHIER_PERMISSION_FIELDS: {
 export type PosSettings = {
   businessName: string
   tagline: string
+  /** IANA timezone del negocio, p. ej. America/Argentina/Buenos_Aires */
+  timezone: string
   lowStockThreshold: number
   receiptFooter: string
   enabledPayments: PaymentMethod[]
@@ -68,11 +71,15 @@ export type PosSettings = {
   theme: ThemeColors
 }
 
+/** Valor por defecto persistido (español). En UI usar `localizeReceiptFooter`. */
+export const DEFAULT_RECEIPT_FOOTER = 'Comprobante interno, no fiscal'
+
 export const DEFAULT_SETTINGS: PosSettings = {
   businessName: DEFAULT_BUSINESS_NAME,
   tagline: DEFAULT_BUSINESS_TAGLINE,
+  timezone: DEFAULT_TIMEZONE,
   lowStockThreshold: 5,
-  receiptFooter: 'Comprobante interno, no fiscal',
+  receiptFooter: DEFAULT_RECEIPT_FOOTER,
   enabledPayments: PAYMENT_METHODS.map((method) => method.id),
   showScanHints: false,
   scanToastMs: 2500,
@@ -92,6 +99,16 @@ export const DEFAULT_SETTINGS: PosSettings = {
 
 export const SCAN_TOAST_MS_MIN = 500
 export const SCAN_TOAST_MS_MAX = 15000
+
+/** Si el pie es el default de DB (o vacío), muestra la traducción del idioma actual. */
+export function localizeReceiptFooter(
+  value: string | null | undefined,
+  t: (key: string, params?: Record<string, string | number>) => string,
+): string {
+  const trimmed = (value ?? '').trim()
+  if (!trimmed || trimmed === DEFAULT_RECEIPT_FOOTER) return t('receipt.defaultFooter')
+  return trimmed
+}
 
 export function normalizeScanToastMs(raw: unknown): number {
   const value =
@@ -164,6 +181,9 @@ export function normalizeSettings(raw: unknown): PosSettings {
       : DEFAULT_SETTINGS.businessName
   const tagline =
     typeof value.tagline === 'string' ? value.tagline.trim().slice(0, 80) : DEFAULT_SETTINGS.tagline
+  const timezone = normalizeTimeZone(
+    (value as { timezone?: unknown }).timezone ?? DEFAULT_SETTINGS.timezone,
+  )
   const lowStockThreshold =
     typeof value.lowStockThreshold === 'number' &&
     Number.isInteger(value.lowStockThreshold) &&
@@ -246,6 +266,7 @@ export function normalizeSettings(raw: unknown): PosSettings {
   return {
     businessName,
     tagline: tagline || DEFAULT_SETTINGS.tagline,
+    timezone,
     lowStockThreshold,
     receiptFooter: receiptFooter || DEFAULT_SETTINGS.receiptFooter,
     enabledPayments: enabledPayments.length > 0 ? enabledPayments : [...DEFAULT_SETTINGS.enabledPayments],
@@ -293,6 +314,7 @@ export function settingsToJson(settings: PosSettings) {
   return {
     businessName: normalized.businessName,
     tagline: normalized.tagline,
+    timezone: normalized.timezone,
     lowStockThreshold: normalized.lowStockThreshold,
     receiptFooter: normalized.receiptFooter,
     enabledPayments: normalized.enabledPayments,

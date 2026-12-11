@@ -11,8 +11,9 @@ import {
   type StaffRole,
   type StaffUser,
 } from './auth'
+import { normalizeUiLanguage, type UiLanguage } from '../i18n/locales'
 import { normalizeEntitlements } from './entitlements'
-import { requireSupabase } from './supabase'
+import { getStaffSessionToken, requireSupabase } from './supabase'
 
 function friendlyAuthError(error: { message?: string } | null | undefined, fallback: string): string {
   const message = error?.message?.trim()
@@ -69,7 +70,28 @@ function mapStaff(raw: Record<string, unknown>): StaffUser {
     id: String(raw.id),
     name: String(raw.name),
     role,
+    uiLanguage: normalizeUiLanguage(raw.ui_language ?? raw.uiLanguage),
   }
+}
+
+export async function updateOwnUiLanguage(language: UiLanguage): Promise<UiLanguage> {
+  const token = getStaffSessionToken()
+  if (!token) throw new Error('Tenés que iniciar sesión')
+  const client = requireSupabase()
+  const { data, error } = await client.rpc('update_own_ui_language', {
+    p_language: language,
+  })
+  if (error) {
+    if (
+      error.message.includes('update_own_ui_language') ||
+      error.code === '42883' ||
+      error.message.toLowerCase().includes('could not find')
+    ) {
+      throw new Error('Falta la migración de idioma. Ejecutá supabase/migrations/025_staff_ui_language.sql')
+    }
+    throw new Error(friendlyAuthError(error, 'No se pudo guardar el idioma'))
+  }
+  return normalizeUiLanguage(data)
 }
 
 function mapBusiness(raw: unknown): BusinessInfo {

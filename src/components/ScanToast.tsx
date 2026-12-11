@@ -1,4 +1,5 @@
 import { useEffect } from 'react'
+import { useT } from '../i18n-context'
 import { cn } from '../lib/cn'
 
 export type ScanToastNotice = {
@@ -15,6 +16,7 @@ type ScanToastProps = {
 }
 
 export function ScanToast({ notice, durationMs, onClose, onLoadProduct }: ScanToastProps) {
+  const t = useT()
   const sticky = Boolean(notice.barcode)
 
   useEffect(() => {
@@ -56,7 +58,7 @@ export function ScanToast({ notice, durationMs, onClose, onLoadProduct }: ScanTo
               className="mt-2 rounded-lg bg-danger-soft px-2.5 py-1.5 text-xs font-semibold text-danger"
               onClick={() => onLoadProduct(notice.barcode!)}
             >
-              Cargar este producto
+              {t('pos.loadThisProduct')}
             </button>
           )}
         </div>
@@ -64,7 +66,7 @@ export function ScanToast({ notice, durationMs, onClose, onLoadProduct }: ScanTo
           type="button"
           data-kiosk-allow-focus
           className="shrink-0 rounded-lg px-1.5 py-0.5 text-lg leading-none text-muted hover:bg-paper"
-          aria-label="Cerrar aviso"
+          aria-label={t('pos.closeToast')}
           onClick={onClose}
         >
           ×

@@ -30,6 +30,50 @@ export function auditActionLabel(action: string): string {
   return action
 }
 
+type Translate = (key: string, params?: Record<string, string | number>) => string
+
+/** Reconstruye el resumen desde action + details para i18n (el summary en DB está en español). */
+export function formatAuditSummary(event: AuditEvent, t: Translate): string {
+  const d = event.details
+  switch (event.action) {
+    case 'void_sale': {
+      const n = d.sale_number
+      if (n != null && String(n).length > 0) {
+        return t('audit.voidSaleSummary', { n: String(n) })
+      }
+      break
+    }
+    case 'stock_adjust': {
+      const name = typeof d.product_name === 'string' ? d.product_name : ''
+      const qty = typeof d.quantity === 'number' ? d.quantity : Number(d.quantity)
+      const kind = d.kind === 'entrada' || d.kind === 'merma' ? d.kind : null
+      if (name && Number.isFinite(qty) && kind) {
+        const delta = `${kind === 'entrada' ? '+' : '-'}${qty}`
+        return t('audit.stockAdjustSummary', { name, delta })
+      }
+      break
+    }
+    case 'inventory_apply': {
+      const counted = d.counted
+      const adjusted = d.adjusted
+      if (counted != null && adjusted != null) {
+        return t('audit.inventorySummary', {
+          counted: String(counted),
+          adjusted: String(adjusted),
+        })
+      }
+      break
+    }
+    case 'pin_change':
+      return t('audit.changedPasswordSummary')
+    case 'pin_reset':
+      return t('audit.pinResetEmailSummary')
+    default:
+      break
+  }
+  return event.summary || event.action
+}
+
 function asRecord(value: unknown): Record<string, unknown> {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return {}
   return value as Record<string, unknown>

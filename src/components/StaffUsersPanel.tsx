@@ -1,11 +1,14 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useAuth } from '../auth-context'
+import { useI18n, useT } from '../i18n-context'
 import { isValidPin, normalizePin, roleLabel, type StaffAdminRow, type StaffRole } from '../lib/auth'
 import { useEntitlements } from '../use-entitlements'
 import { listStaffAdmin, upsertStaff } from '../lib/auth-api'
 import { btnGhost, btnPrimary, chip, fieldInput, fieldLabel } from '../lib/ui'
 
 export function StaffUsersPanel() {
+  const t = useT()
+  const { lang } = useI18n()
   const { staff: current, busy: authBusy } = useAuth()
   const entitlements = useEntitlements()
   const [rows, setRows] = useState<StaffAdminRow[]>([])
@@ -27,11 +30,11 @@ export function StaffUsersPanel() {
     try {
       setRows(await listStaffAdmin())
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'No se pudieron cargar los usuarios')
+      setError(err instanceof Error ? err.message : t('staff.loadFailed'))
     } finally {
       setLoading(false)
     }
-  }, [])
+  }, [t])
 
   useEffect(() => {
     void refresh()
@@ -61,15 +64,15 @@ export function StaffUsersPanel() {
     const name = editing.name?.trim() ?? ''
     const role = (editing.role ?? 'cajero') as StaffRole
     if (!name) {
-      setError('Ingresá el nombre')
+      setError(t('staff.nameRequired'))
       return
     }
     if (!editing.id && !isValidPin(pin)) {
-      setError('La contraseña tiene que tener entre 4 y 32 caracteres, sin espacios')
+      setError(t('staff.passwordRules'))
       return
     }
     if (pin && !isValidPin(pin)) {
-      setError('La contraseña tiene que tener entre 4 y 32 caracteres, sin espacios')
+      setError(t('staff.passwordRules'))
       return
     }
     setSaving(true)
@@ -84,11 +87,11 @@ export function StaffUsersPanel() {
       .then(async () => {
         setEditing(null)
         setPin('')
-        setNotice('Usuario guardado')
+        setNotice(t('staff.saved'))
         await refresh()
       })
       .catch((err: unknown) => {
-        setError(err instanceof Error ? err.message : 'No se pudo guardar el usuario')
+        setError(err instanceof Error ? err.message : t('staff.saveFailed'))
       })
       .finally(() => setSaving(false))
   }
@@ -96,11 +99,9 @@ export function StaffUsersPanel() {
   return (
     <div className="flex max-w-2xl flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-sm text-muted">
-          Administradores y cajeros del local. El acceso es con contraseña.
-        </p>
+        <p className="text-sm text-muted">{t('staff.help')}</p>
         <button type="button" className={btnPrimary()} disabled={loading || saving} onClick={openCreate}>
-          Nuevo usuario
+          {t('staff.newUser')}
         </button>
       </div>
       {atStaffLimit && (
@@ -110,7 +111,7 @@ export function StaffUsersPanel() {
       )}
 
       {loading ? (
-        <p className="text-sm text-muted">Cargando usuarios…</p>
+        <p className="text-sm text-muted">{t('common.loading')}</p>
       ) : (
         <ul className="flex flex-col gap-2">
           {rows.map((row) => (
@@ -123,9 +124,9 @@ export function StaffUsersPanel() {
                 <span className="flex min-w-0 flex-1 flex-col">
                   <strong className="truncate">{row.name}</strong>
                   <span className="text-xs text-muted">
-                    {roleLabel(row.role)}
-                    {row.id === current?.id ? ' · vos' : ''}
-                    {!row.active ? ' · inactivo' : ''}
+                    {roleLabel(row.role, lang)}
+                    {row.id === current?.id ? ` · ${t('common.you')}` : ''}
+                    {!row.active ? ` · ${t('common.inactive')}` : ''}
                   </span>
                 </span>
                 <span
@@ -135,7 +136,7 @@ export function StaffUsersPanel() {
                       : 'rounded-full bg-paper px-2 py-1 text-xs font-bold text-muted'
                   }
                 >
-                  {row.active ? 'Activo' : 'Inactivo'}
+                  {row.active ? t('common.active') : t('common.inactiveLabel')}
                 </span>
               </button>
             </li>
@@ -145,9 +146,9 @@ export function StaffUsersPanel() {
 
       {editing && (
         <div className="flex flex-col gap-3 rounded-2xl border border-line bg-paper p-4">
-          <h3 className="font-bold">{editing.id ? 'Editar usuario' : 'Nuevo usuario'}</h3>
+          <h3 className="font-bold">{editing.id ? t('staff.editUser') : t('staff.newUser')}</h3>
           <label className={fieldLabel()}>
-            Nombre
+            {t('common.name')}
             <input
               value={editing.name ?? ''}
               onChange={(event) => setEditing((current) => ({ ...current, name: event.target.value }))}
@@ -162,7 +163,7 @@ export function StaffUsersPanel() {
             />
           </label>
           <div className="flex flex-col gap-2">
-            <span className="text-[13px] text-muted">Rol</span>
+            <span className="text-[13px] text-muted">{t('staff.role')}</span>
             <div className="flex flex-wrap gap-2">
               {(['admin', 'cajero'] as StaffRole[]).map((role) => (
                 <button
@@ -172,13 +173,13 @@ export function StaffUsersPanel() {
                   className={chip(editing.role === role)}
                   onClick={() => setEditing((current) => ({ ...current, role }))}
                 >
-                  {roleLabel(role)}
+                  {roleLabel(role, lang)}
                 </button>
               ))}
             </div>
           </div>
           <label className={fieldLabel()}>
-            {editing.id ? 'Nueva contraseña (opcional)' : 'Contraseña'}
+            {editing.id ? t('staff.newPasswordOptional') : t('staff.password')}
             <input
               type="password"
               value={pin}
@@ -186,7 +187,7 @@ export function StaffUsersPanel() {
               autoComplete="new-password"
               maxLength={32}
               className={fieldInput()}
-              placeholder={editing.id ? 'Dejar vacío para no cambiar' : '4 a 32 caracteres'}
+              placeholder={editing.id ? t('staff.leaveBlank') : t('staff.passwordHint')}
               onKeyDown={(event) => {
                 if (event.key === 'Enter') {
                   event.preventDefault()
@@ -205,7 +206,7 @@ export function StaffUsersPanel() {
                 }
                 className="size-4 accent-brand"
               />
-              <span className="text-sm">Usuario activo</span>
+              <span className="text-sm">{t('common.active')}</span>
             </label>
           )}
           <div className="flex gap-2">
@@ -218,10 +219,10 @@ export function StaffUsersPanel() {
                 setPin('')
               }}
             >
-              Cancelar
+              {t('common.cancel')}
             </button>
             <button type="button" className={btnPrimary('flex-1')} disabled={saving} onClick={save}>
-              {saving ? 'Guardando…' : 'Guardar usuario'}
+              {saving ? t('common.saving') : t('common.save')}
             </button>
           </div>
         </div>

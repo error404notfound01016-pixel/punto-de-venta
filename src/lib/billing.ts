@@ -4,9 +4,20 @@ export const PRO_MONTHLY_PRICE_ARS = Number(
   import.meta.env.VITE_BILLING_PRO_PRICE?.trim() || '9990',
 )
 
-export function formatProPriceLabel(amount = PRO_MONTHLY_PRICE_ARS): string {
-  if (!Number.isFinite(amount)) return '$9.990 / mes'
-  return `$${amount.toLocaleString('es-AR')} / mes`
+/** Solo el monto, p. ej. `$9.990`. */
+export function formatProPriceAmount(amount = PRO_MONTHLY_PRICE_ARS): string {
+  if (!Number.isFinite(amount)) return '$9.990'
+  return `$${amount.toLocaleString('es-AR')}`
+}
+
+/** Monto + “/ mes|month” según `t('billing.priceMonth')`. */
+export function formatProPriceLabel(
+  t?: (key: string, params?: Record<string, string | number>) => string,
+  amount = PRO_MONTHLY_PRICE_ARS,
+): string {
+  const price = formatProPriceAmount(amount)
+  if (t) return t('billing.priceMonth', { price })
+  return `${price} / mes`
 }
 
 export type BillingStatus = {
@@ -254,7 +265,24 @@ export async function fetchBillingStatus(): Promise<BillingStatus> {
   }
 }
 
-export function subscriptionStatusLabel(status: string | null | undefined): string {
+export function subscriptionStatusLabel(
+  status: string | null | undefined,
+  lang: 'es' | 'en' = 'es',
+): string {
+  if (lang === 'en') {
+    switch (status) {
+      case 'authorized':
+        return 'Active'
+      case 'pending':
+        return 'Payment pending'
+      case 'paused':
+        return 'Paused'
+      case 'cancelled':
+        return 'Cancelled'
+      default:
+        return 'No online subscription'
+    }
+  }
   switch (status) {
     case 'authorized':
       return 'Activa'

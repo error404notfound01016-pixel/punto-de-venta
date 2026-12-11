@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { AdjustStockDialog } from './AdjustStockDialog'
 import { ProductForm } from './ProductForm'
+import { useI18n, useT } from '../i18n-context'
 import { productMatches } from '../lib/catalog'
 import { formatMoney, isLowStock, stockLabel } from '../lib/format'
 import { cn } from '../lib/cn'
@@ -12,6 +13,8 @@ import { useCanAccess } from '../use-can-access'
 import type { Product } from '../types'
 
 export function ProductsView() {
+  const t = useT()
+  const { lang } = useI18n()
   const { products, saveProduct, removeProduct, restoreExamples, busy } = useStore()
   const { settings } = useSettings()
   const canAccess = useCanAccess()
@@ -40,11 +43,9 @@ export function ProductsView() {
     <div className="flex min-h-0 flex-1 flex-col gap-3">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="text-xl font-bold tracking-tight">Productos</h1>
+          <h1 className="text-xl font-bold tracking-tight">{t('products.title')}</h1>
           <p className="max-w-[46ch] text-sm text-muted">
-            {canEdit
-              ? 'Precios y stock del mostrador. Usá ajustes para entradas y mermas con historial.'
-              : 'Catálogo del mostrador (solo consulta).'}
+            {canEdit ? t('products.helpAdmin') : t('products.helpView')}
           </p>
         </div>
         {canEdit && (
@@ -60,18 +61,18 @@ export function ProductsView() {
               })
             }
           >
-            Nuevo producto
+            {t('products.newProduct')}
           </button>
         )}
       </div>
 
       <div className="flex flex-wrap items-end gap-2">
         <label className={fieldLabel('min-w-[180px] flex-1')}>
-          Buscar
+          {t('common.search')}
           <input
             value={query}
             onChange={(event) => setQuery(event.target.value)}
-            placeholder="Nombre o código"
+            placeholder={t('products.nameOrCode')}
             className={fieldInput()}
           />
         </label>
@@ -81,7 +82,7 @@ export function ProductsView() {
           className={chip(lowOnly, 'h-11 rounded-xl px-3.5 font-bold')}
           onClick={() => setLowOnly((value) => !value)}
         >
-          Stock bajo ({lowCount})
+          {t('products.lowStock', { n: lowCount })}
         </button>
       </div>
 
@@ -93,7 +94,7 @@ export function ProductsView() {
 
       <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-auto">
         {visible.length === 0 ? (
-          <p className="px-2 py-6 text-muted">No hay productos para mostrar.</p>
+          <p className="px-2 py-6 text-muted">{t('products.empty')}</p>
         ) : (
           <ul className="flex flex-col gap-2">
             {visible.map((product) => (
@@ -124,7 +125,7 @@ export function ProductsView() {
                       isLowStock(product) ? 'bg-amber-soft text-amber' : 'bg-paper text-muted',
                     )}
                   >
-                    {stockLabel(product.stock, product.lowStockThreshold)}
+                    {stockLabel(product.stock, product.lowStockThreshold, lang)}
                   </span>
                 </button>
                 {canStock && (
@@ -132,10 +133,10 @@ export function ProductsView() {
                     type="button"
                     className={btnGhost('shrink-0 self-stretch px-3')}
                     disabled={busy}
-                    title="Ajustar stock"
+                    title={t('products.adjustStock')}
                     onClick={() => setAdjusting(product)}
                   >
-                    Ajustar
+                    {t('products.adjust')}
                   </button>
                 )}
               </li>
@@ -148,22 +149,20 @@ export function ProductsView() {
             className="self-start px-1 text-brand underline disabled:opacity-55"
             disabled={busy}
             onClick={() => {
-              const accepted = window.confirm(
-                'Se actualizan los productos de ejemplo por código de barras. Las ventas guardadas no se borran.',
-              )
+              const accepted = window.confirm(t('products.restoreConfirm'))
               if (!accepted) return
               void restoreExamples().then((message) => setNotice(message))
             }}
           >
-            Restaurar productos de ejemplo
+            {t('products.restoreExamples')}
           </button>
         )}
       </div>
 
       {editing && canEdit && (
         <ProductForm
-          title={editing.id ? 'Editar producto' : 'Nuevo producto'}
-          submitLabel="Guardar"
+          title={editing.id ? t('products.edit') : t('products.newProduct')}
+          submitLabel={t('common.save')}
           categories={categories}
           initial={editing}
           busy={busy}
@@ -181,10 +180,8 @@ export function ProductsView() {
           onDelete={
             editing.id
               ? async () => {
-                  const name = editing.name ?? 'este producto'
-                  const accepted = window.confirm(
-                    `¿Eliminar ${name}? Los tickets ya cobrados conservan el detalle.`,
-                  )
+                  const name = editing.name ?? t('products.thisProduct')
+                  const accepted = window.confirm(t('products.deleteConfirm', { name }))
                   if (!accepted || !editing.id) return
                   const message = await removeProduct(editing.id)
                   if (message) {

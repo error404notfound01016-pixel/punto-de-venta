@@ -1,4 +1,5 @@
 import { useId, useState, type FormEvent } from 'react'
+import { useT } from '../i18n-context'
 import { formatMoney, ticketNumber } from '../lib/format'
 import { useEscape, useScrollLock } from '../lib/useDialog'
 import { btnDanger, btnGhost, fieldInput, fieldLabel } from '../lib/ui'
@@ -15,6 +16,7 @@ export function VoidSaleDialog({
   onVoided?: () => void
 }) {
   const titleId = useId()
+  const t = useT()
   const { voidSale, busy } = useStore()
   const [reason, setReason] = useState('')
   const [error, setError] = useState<string | null>(null)
@@ -27,7 +29,7 @@ export function VoidSaleDialog({
     if (busy) return
     const trimmed = reason.trim()
     if (trimmed.length < 3) {
-      setError('Ingresá un motivo de al menos 3 caracteres')
+      setError(t('voidSale.reasonShort'))
       return
     }
     setError(null)
@@ -51,22 +53,22 @@ export function VoidSaleDialog({
         aria-labelledby={titleId}
       >
         <h2 id={titleId} className="text-xl font-bold tracking-tight">
-          Anular ticket {ticketNumber(sale.number)}
+          {t('voidSale.title', { n: ticketNumber(sale.number) })}
         </h2>
         <p className="mt-1 text-sm text-muted">
-          Se devuelve el stock al catálogo y el ticket deja de contar en el día y en el turno. Total:{' '}
+          {t('voidSale.help')} {t('common.total')}:{' '}
           <strong className="text-ink">{formatMoney(sale.total)}</strong>
         </p>
 
         <label className={fieldLabel('mt-4')}>
-          Motivo
+          {t('voidSale.reason')}
           <input
             value={reason}
             onChange={(event) => setReason(event.target.value)}
             maxLength={200}
             autoFocus
             className={fieldInput()}
-            placeholder="Ej: cobro duplicado / cliente devolvió"
+            placeholder={t('voidSale.reasonPlaceholder')}
           />
         </label>
 
@@ -78,10 +80,10 @@ export function VoidSaleDialog({
 
         <div className="mt-4 flex gap-2">
           <button type="button" className={btnGhost()} disabled={busy} onClick={onClose}>
-            Cancelar
+            {t('common.cancel')}
           </button>
           <button type="submit" className={btnDanger('min-h-12 flex-1 border border-danger/30')} disabled={busy}>
-            {busy ? 'Anulando…' : 'Anular y devolver stock'}
+            {busy ? t('voidSale.voiding') : t('voidSale.confirm')}
           </button>
         </div>
       </form>

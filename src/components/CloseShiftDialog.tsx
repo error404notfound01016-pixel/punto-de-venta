@@ -1,4 +1,5 @@
 import { useId, useState, type FormEvent } from 'react'
+import { useT } from '../i18n-context'
 import { formatMoney, formatDateTime } from '../lib/format'
 import type { CashShift } from '../lib/shift'
 import { useEscape, useScrollLock } from '../lib/useDialog'
@@ -14,6 +15,7 @@ export function CloseShiftDialog({
   onClose: () => void
   onClosed?: (closed: CashShift) => void
 }) {
+  const t = useT()
   const titleId = useId()
   const { close, busy } = useShift()
   const [raw, setRaw] = useState('')
@@ -33,7 +35,7 @@ export function CloseShiftDialog({
     if (busy) return
     const normalized = raw.trim().replace(',', '.')
     if (!/^\d+(\.\d{1,2})?$/.test(normalized)) {
-      setError('Ingresá el efectivo contado. Por ejemplo 15400')
+      setError(t('closeShift.invalidCounted'))
       return
     }
     setError(null)
@@ -43,7 +45,7 @@ export function CloseShiftDialog({
         onClosed?.(closed)
       })
       .catch((err: unknown) => {
-        setError(err instanceof Error ? err.message : 'No se pudo cerrar la caja')
+        setError(err instanceof Error ? err.message : t('closeShift.closeFailed'))
       })
   }
 
@@ -58,26 +60,24 @@ export function CloseShiftDialog({
         {done ? (
           <>
             <h2 id={titleId} className="text-xl font-bold tracking-tight">
-              Caja cerrada
+              {t('closeShift.closed')}
             </h2>
             <ShiftSummary shift={done} />
             <button type="button" className={btnPrimary('mt-4 min-h-12 w-full')} onClick={onClose}>
-              Listo
+              {t('common.done')}
             </button>
           </>
         ) : (
           <form onSubmit={submit}>
             <h2 id={titleId} className="text-xl font-bold tracking-tight">
-              Cerrar caja
+              {t('closeShift.title')}
             </h2>
-            <p className="mt-1 text-sm text-muted">
-              Contá el efectivo del cajón y comparalo con lo esperado del turno.
-            </p>
+            <p className="mt-1 text-sm text-muted">{t('closeShift.help')}</p>
 
             <ShiftSummary shift={shift} className="mt-4" />
 
             <label className={fieldLabel('mt-4')}>
-              Efectivo contado
+              {t('closeShift.counted')}
               <input
                 value={raw}
                 onChange={(event) => setRaw(event.target.value)}
@@ -97,21 +97,21 @@ export function CloseShiftDialog({
                       : 'mt-1 text-sm text-danger'
                 }
               >
-                Diferencia estimada:{' '}
+                {t('closeShift.estimatedDiff')}{' '}
                 {previewDifference === 0
-                  ? 'cuadró'
+                  ? t('shifts.balanced')
                   : `${previewDifference > 0 ? '+' : ''}${formatMoney(previewDifference)}`}
               </p>
             )}
 
             <label className={fieldLabel('mt-3')}>
-              Nota (opcional)
+              {t('closeShift.noteOptional')}
               <input
                 value={notes}
                 onChange={(event) => setNotes(event.target.value)}
                 maxLength={160}
                 className={fieldInput()}
-                placeholder="Ej: faltante por vuelto mal dado"
+                placeholder={t('closeShift.notePlaceholder')}
               />
             </label>
 
@@ -123,10 +123,10 @@ export function CloseShiftDialog({
 
             <div className="mt-4 flex gap-2">
               <button type="button" className={btnGhost()} disabled={busy} onClick={onClose}>
-                Cancelar
+                {t('common.cancel')}
               </button>
               <button type="submit" className={btnPrimary('min-h-12 flex-1')} disabled={busy}>
-                {busy ? 'Cerrando…' : 'Cerrar caja'}
+                {busy ? t('closeShift.closing') : t('closeShift.title')}
               </button>
             </div>
           </form>
@@ -137,53 +137,54 @@ export function CloseShiftDialog({
 }
 
 export function ShiftSummary({ shift, className }: { shift: CashShift; className?: string }) {
+  const t = useT()
   const difference = shift.cashDifference
   return (
     <div className={className ?? ''}>
       <dl className="grid grid-cols-2 gap-2 rounded-2xl border border-line bg-paper p-3 text-sm">
         <div>
-          <dt className="text-muted">Apertura</dt>
+          <dt className="text-muted">{t('closeShift.opening')}</dt>
           <dd className="font-semibold">{formatDateTime(shift.openedAt)}</dd>
           <dd className="text-xs text-muted">{shift.openedBy.name}</dd>
         </div>
         <div>
-          <dt className="text-muted">Efectivo inicial</dt>
+          <dt className="text-muted">{t('openShift.cashStart')}</dt>
           <dd className="font-semibold tabular-nums">{formatMoney(shift.openingCash)}</dd>
         </div>
         <div>
-          <dt className="text-muted">Ventas</dt>
+          <dt className="text-muted">{t('closeShift.sales')}</dt>
           <dd className="font-semibold tabular-nums">
             {shift.totals.salesCount} · {formatMoney(shift.totals.salesTotal)}
           </dd>
         </div>
         <div>
-          <dt className="text-muted">Solo efectivo</dt>
+          <dt className="text-muted">{t('closeShift.cashOnly')}</dt>
           <dd className="font-semibold tabular-nums">{formatMoney(shift.totals.efectivo)}</dd>
         </div>
         <div>
-          <dt className="text-muted">Débito</dt>
+          <dt className="text-muted">{t('payment.debit')}</dt>
           <dd className="tabular-nums">{formatMoney(shift.totals.debito)}</dd>
         </div>
         <div>
-          <dt className="text-muted">Crédito</dt>
+          <dt className="text-muted">{t('payment.credit')}</dt>
           <dd className="tabular-nums">{formatMoney(shift.totals.credito)}</dd>
         </div>
         <div>
-          <dt className="text-muted">Transferencia</dt>
+          <dt className="text-muted">{t('payment.transfer')}</dt>
           <dd className="tabular-nums">{formatMoney(shift.totals.transferencia)}</dd>
         </div>
         <div>
-          <dt className="text-muted">Efectivo esperado</dt>
+          <dt className="text-muted">{t('closeShift.expected')}</dt>
           <dd className="font-semibold tabular-nums">{formatMoney(shift.expectedCash)}</dd>
         </div>
         {shift.status === 'closed' && shift.closingCash != null && (
           <>
             <div>
-              <dt className="text-muted">Efectivo contado</dt>
+              <dt className="text-muted">{t('closeShift.countedCash')}</dt>
               <dd className="font-semibold tabular-nums">{formatMoney(shift.closingCash)}</dd>
             </div>
             <div>
-              <dt className="text-muted">Diferencia</dt>
+              <dt className="text-muted">{t('closeShift.diff')}</dt>
               <dd
                 className={
                   difference === 0
@@ -196,14 +197,18 @@ export function ShiftSummary({ shift, className }: { shift: CashShift; className
                 {difference == null
                   ? '—'
                   : difference === 0
-                    ? 'Cuadró'
+                    ? t('closeShift.balanced')
                     : `${difference > 0 ? '+' : ''}${formatMoney(difference)}`}
               </dd>
             </div>
           </>
         )}
       </dl>
-      {shift.notes && <p className="mt-2 text-sm text-muted">Nota: {shift.notes}</p>}
+      {shift.notes && (
+        <p className="mt-2 text-sm text-muted">
+          {t('closeShift.notePrefix')} {shift.notes}
+        </p>
+      )}
     </div>
   )
 }

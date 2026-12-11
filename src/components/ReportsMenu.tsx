@@ -1,7 +1,8 @@
 import { useEffect, useId, useRef, useState } from 'react'
+import { useT } from '../i18n-context'
 import { cn } from '../lib/cn'
 
-export type ReportsScreen = 'hoy' | 'reportes' | 'auditoria'
+export type ReportsScreen = 'hoy' | 'graficos' | 'reportes' | 'auditoria'
 
 type ReportsMenuProps = {
   active: boolean
@@ -11,6 +12,7 @@ type ReportsMenuProps = {
 }
 
 export function ReportsMenu({ active, current, showAudit = false, onSelect }: ReportsMenuProps) {
+  const t = useT()
   const [open, setOpen] = useState(false)
   const rootRef = useRef<HTMLDivElement>(null)
   const menuId = useId()
@@ -45,7 +47,7 @@ export function ReportsMenu({ active, current, showAudit = false, onSelect }: Re
           active ? 'bg-cream font-semibold text-ink' : 'text-cream/80 hover:bg-white/5',
         )}
       >
-        Reportes
+        {t('nav.reportes')}
         <svg viewBox="0 0 20 20" className="size-3.5 opacity-80" aria-hidden="true">
           <path
             fill="currentColor"
@@ -58,7 +60,7 @@ export function ReportsMenu({ active, current, showAudit = false, onSelect }: Re
         <div
           id={menuId}
           role="menu"
-          aria-label="Reportes"
+          aria-label={t('nav.reportes')}
           className="absolute top-[calc(100%+6px)] left-0 z-30 min-w-[220px] rounded-2xl border border-line bg-card p-1.5 text-ink shadow-panel"
         >
           <MenuItem
@@ -68,7 +70,16 @@ export function ReportsMenu({ active, current, showAudit = false, onSelect }: Re
               setOpen(false)
             }}
           >
-            Resumen por fecha
+            {t('nav.resumen')}
+          </MenuItem>
+          <MenuItem
+            active={current === 'graficos'}
+            onClick={() => {
+              onSelect('graficos')
+              setOpen(false)
+            }}
+          >
+            {t('nav.charts')}
           </MenuItem>
           <MenuItem
             active={current === 'reportes'}
@@ -77,7 +88,7 @@ export function ReportsMenu({ active, current, showAudit = false, onSelect }: Re
               setOpen(false)
             }}
           >
-            Exportar
+            {t('nav.exportar')}
           </MenuItem>
           {showAudit && (
             <MenuItem
@@ -87,7 +98,7 @@ export function ReportsMenu({ active, current, showAudit = false, onSelect }: Re
                 setOpen(false)
               }}
             >
-              Auditoría
+              {t('nav.auditoria')}
             </MenuItem>
           )}
         </div>

@@ -1,3 +1,4 @@
+import type { UiLanguage } from '../i18n/locales'
 import type { BusinessEntitlements } from './entitlements'
 
 export type StaffRole = 'admin' | 'cajero'
@@ -6,6 +7,7 @@ export type StaffUser = {
   id: string
   name: string
   role: StaffRole
+  uiLanguage: UiLanguage
 }
 
 export type StaffAdminRow = StaffUser & {
@@ -33,7 +35,8 @@ export function isStaffRole(value: unknown): value is StaffRole {
   return value === 'admin' || value === 'cajero'
 }
 
-export function roleLabel(role: StaffRole): string {
+export function roleLabel(role: StaffRole, lang: UiLanguage = 'es'): string {
+  if (lang === 'en') return role === 'admin' ? 'Admin' : 'Cashier'
   return role === 'admin' ? 'Administrador' : 'Cajero'
 }
 

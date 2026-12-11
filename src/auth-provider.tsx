@@ -1,9 +1,16 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { AuthContext, type AuthStatus, type AuthValue } from './auth-context'
-import { createBusiness as createBusinessRequest, staffLogin, staffLogout, staffMe } from './lib/auth-api'
+import {
+  createBusiness as createBusinessRequest,
+  staffLogin,
+  staffLogout,
+  staffMe,
+  updateOwnUiLanguage,
+} from './lib/auth-api'
 import type { BusinessInfo, StaffUser } from './lib/auth'
 import { rememberBusinessCode } from './lib/auth'
 import type { BusinessEntitlements } from './lib/entitlements'
+import { storeUiLanguage, type UiLanguage } from './i18n/locales'
 import { isSupabaseConfigured, setStaffSessionToken, getStaffSessionToken } from './lib/supabase'
 
 export function AuthProvider({ children }: { children: ReactNode }) {
@@ -129,6 +136,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
     }
 
+    const setUiLanguage = async (language: UiLanguage) => {
+      const next = await withBusy(() => updateOwnUiLanguage(language))
+      storeUiLanguage(next)
+      setStaff((current) => (current ? { ...current, uiLanguage: next } : current))
+    }
+
     return {
       status,
       error,
@@ -141,6 +154,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       login,
       createBusiness,
       logout,
+      setUiLanguage,
     }
   }, [status, error, busy, staff, business, entitlements, refresh])
 

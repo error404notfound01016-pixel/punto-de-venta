@@ -1,3 +1,4 @@
+import { useT } from '../i18n-context'
 import {
   normalizeDateRange,
   parseDateInput,
@@ -9,13 +10,22 @@ import {
 import { cn } from '../lib/cn'
 import { chip, fieldInput } from '../lib/ui'
 
-const PRESETS: { id: DateRangePreset; label: string }[] = [
-  { id: 'today', label: 'Hoy' },
-  { id: 'yesterday', label: 'Ayer' },
-  { id: '7d', label: '7 días' },
-  { id: '30d', label: '30 días' },
-  { id: 'month', label: 'Este mes' },
-]
+const PRESET_IDS: DateRangePreset[] = ['today', 'yesterday', '7d', '30d', 'month']
+
+function presetLabelKey(id: DateRangePreset): string {
+  switch (id) {
+    case 'today':
+      return 'common.today'
+    case 'yesterday':
+      return 'common.yesterday'
+    case '7d':
+      return 'reports.range7'
+    case '30d':
+      return 'reports.range30'
+    case 'month':
+      return 'reports.thisMonth'
+  }
+}
 
 type DateRangeBarProps = {
   value: DateRange
@@ -30,6 +40,8 @@ export function DateRangeBar({
   activePreset = null,
   onPresetChange,
 }: DateRangeBarProps) {
+  const t = useT()
+
   const applyPreset = (preset: DateRangePreset) => {
     onPresetChange?.(preset)
     onChange(presetDateRange(preset))
@@ -46,20 +58,20 @@ export function DateRangeBar({
   return (
     <div className="flex flex-col gap-3 rounded-2xl border border-line bg-card px-3.5 py-3 shadow-panel">
       <div className="flex flex-wrap gap-2">
-        {PRESETS.map((preset) => (
+        {PRESET_IDS.map((id) => (
           <button
-            key={preset.id}
+            key={id}
             type="button"
-            className={chip(activePreset === preset.id)}
-            onClick={() => applyPreset(preset.id)}
+            className={chip(activePreset === id)}
+            onClick={() => applyPreset(id)}
           >
-            {preset.label}
+            {t(presetLabelKey(id))}
           </button>
         ))}
       </div>
       <div className="flex flex-wrap items-end gap-2">
         <label className="flex min-w-[140px] flex-1 flex-col gap-1 text-[13px] text-muted">
-          Desde
+          {t('reports.from')}
           <input
             type="date"
             value={toDateInputValue(value.from)}
@@ -71,7 +83,7 @@ export function DateRangeBar({
           />
         </label>
         <label className="flex min-w-[140px] flex-1 flex-col gap-1 text-[13px] text-muted">
-          Hasta
+          {t('reports.to')}
           <input
             type="date"
             value={toDateInputValue(value.to)}

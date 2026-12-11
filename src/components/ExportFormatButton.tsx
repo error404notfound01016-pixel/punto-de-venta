@@ -1,10 +1,11 @@
 import { useEffect, useId, useRef, useState } from 'react'
+import { useT } from '../i18n-context'
 import { cn } from '../lib/cn'
 import { EXPORT_FORMATS, type ExportFormat } from '../lib/export-formats'
 import { btnPrimary } from '../lib/ui'
 
 export function ExportFormatButton({
-  label = 'Descargar',
+  label,
   disabled = false,
   variant = 'primary',
   onExport,
@@ -14,6 +15,8 @@ export function ExportFormatButton({
   variant?: 'primary' | 'ghost'
   onExport: (format: ExportFormat) => void
 }) {
+  const t = useT()
+  const downloadLabel = label ?? t('common.download')
   const [open, setOpen] = useState(false)
   const rootRef = useRef<HTMLDivElement>(null)
   const menuId = useId()
@@ -53,7 +56,7 @@ export function ExportFormatButton({
         }
         onClick={() => setOpen((value) => !value)}
       >
-        {label}
+        {downloadLabel}
         <svg viewBox="0 0 20 20" className="size-3.5 opacity-80" aria-hidden="true">
           <path fill="currentColor" d="M5.25 7.5 10 12.25 14.75 7.5" />
         </svg>
@@ -63,7 +66,7 @@ export function ExportFormatButton({
         <div
           id={menuId}
           role="menu"
-          aria-label="Formato de descarga"
+          aria-label={t('export.format')}
           className="absolute top-[calc(100%+6px)] left-0 z-30 min-w-[148px] rounded-2xl border border-line bg-card p-1.5 text-ink shadow-panel"
         >
           {EXPORT_FORMATS.map((item) => (

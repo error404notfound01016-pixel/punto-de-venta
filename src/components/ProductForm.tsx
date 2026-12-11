@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type FormEvent } from 'react'
+import { useT } from '../i18n-context'
 import { normalizeCategoryName } from '../lib/settings'
 import { useEscape, useScrollLock } from '../lib/useDialog'
 import { btnDanger, btnGhost, btnPrimary, fieldInput, fieldLabel } from '../lib/ui'
@@ -29,6 +30,7 @@ export function ProductForm({
   busy = false,
 }: ProductFormProps) {
   const titleId = useId()
+  const t = useT()
   const { settings, updateSettings } = useSettings()
   const [name, setName] = useState(initial?.name ?? '')
   const [barcode, setBarcode] = useState(initial?.barcode ?? '')
@@ -86,7 +88,7 @@ export function ProductForm({
     if (locked) return
     const next = normalizeCategoryName(categoryDraft)
     if (!next) {
-      setError('Escribí el nombre de la categoría')
+      setError(t('productForm.categoryNameRequired'))
       return
     }
     const exists = options.some((item) => item.toLowerCase() === next.toLowerCase())
@@ -122,27 +124,27 @@ export function ProductForm({
     const parsedStock = parseStock(stock)
     const parsedLowStock = parseStock(lowStockThreshold)
     if (!name.trim()) {
-      setError('Ingresá el nombre')
+      setError(t('productForm.nameRequired'))
       return
     }
     if (!barcode.trim()) {
-      setError('Ingresá el código de barras')
+      setError(t('productForm.barcodeRequired'))
       return
     }
     if (!normalizeCategoryName(category)) {
-      setError('Elegí una categoría')
+      setError(t('productForm.categoryRequired'))
       return
     }
     if (parsedPrice == null) {
-      setError('Ingresá el precio en pesos. Por ejemplo 2500')
+      setError(t('productForm.priceRequired'))
       return
     }
     if (parsedStock == null) {
-      setError('El stock tiene que ser un entero de 0 para arriba')
+      setError(t('productForm.stockInteger'))
       return
     }
     if (parsedLowStock == null) {
-      setError('El stock bajo tiene que ser un entero de 0 para arriba')
+      setError(t('productForm.lowStockInteger'))
       return
     }
     setSaving(true)
@@ -176,7 +178,7 @@ export function ProductForm({
         </h2>
         <form className="mt-3.5 flex flex-col gap-3" onSubmit={handleSubmit}>
           <label className={fieldLabel()}>
-            Nombre
+            {t('productForm.name')}
             <input
               value={name}
               onChange={(event) => setName(event.target.value)}
@@ -186,7 +188,7 @@ export function ProductForm({
             />
           </label>
           <label className={fieldLabel()}>
-            Código de barras
+            {t('productForm.barcode')}
             <input
               value={barcode}
               onChange={(event) => setBarcode(event.target.value)}
@@ -199,7 +201,7 @@ export function ProductForm({
           </label>
 
           <div className="flex flex-col gap-1.5">
-            <span className="text-[13px] text-muted">Categoría</span>
+            <span className="text-[13px] text-muted">{t('productForm.category')}</span>
             {addingCategory ? (
               <div className="flex flex-wrap gap-2">
                 <input
@@ -213,7 +215,7 @@ export function ProductForm({
                     }
                   }}
                   maxLength={40}
-                  placeholder="Nueva categoría"
+                  placeholder={t('productForm.newCategory')}
                   autoFocus
                   className={fieldInput('min-w-[160px] flex-1')}
                 />
@@ -223,7 +225,7 @@ export function ProductForm({
                   disabled={locked}
                   onClick={confirmAddCategory}
                 >
-                  Agregar
+                  {t('common.add')}
                 </button>
                 <button
                   type="button"
@@ -231,7 +233,7 @@ export function ProductForm({
                   disabled={locked}
                   onClick={cancelAddCategory}
                 >
-                  Cancelar
+                  {t('common.cancel')}
                 </button>
               </div>
             ) : (
@@ -251,8 +253,8 @@ export function ProductForm({
                   type="button"
                   className={btnGhost('size-11 shrink-0 px-0 text-xl leading-none')}
                   disabled={locked}
-                  aria-label="Agregar categoría"
-                  title="Agregar categoría"
+                  aria-label={t('productForm.newCategory')}
+                  title={t('productForm.newCategory')}
                   onClick={() => {
                     setAddingCategory(true)
                     setCategoryDraft('')
@@ -267,7 +269,7 @@ export function ProductForm({
 
           <div className="grid grid-cols-2 gap-2.5">
             <label className={fieldLabel()}>
-              Precio
+              {t('productForm.price')}
               <input
                 value={price}
                 onChange={(event) => setPrice(event.target.value)}
@@ -277,7 +279,7 @@ export function ProductForm({
               />
             </label>
             <label className={fieldLabel()}>
-              Stock
+              {t('productForm.stock')}
               <input
                 value={stock}
                 onChange={(event) => setStock(event.target.value)}
@@ -293,24 +295,19 @@ export function ProductForm({
               disabled={locked}
               onClick={onAdjustStock}
             >
-              Ajustar stock (entrada / merma)
+              {t('productForm.adjustLink')}
             </button>
           )}
-          <p className="text-xs text-muted">
-            Las entradas y mermas se registran con historial. El campo de arriba sirve para el stock
-            inicial o una corrección puntual.
-          </p>
+          <p className="text-xs text-muted">{t('productForm.stockHelp')}</p>
           <label className={fieldLabel()}>
-            Aviso de stock bajo
+            {t('productForm.lowStockAlert')}
             <input
               value={lowStockThreshold}
               onChange={(event) => setLowStockThreshold(event.target.value)}
               inputMode="numeric"
               className={fieldInput()}
             />
-            <span className="text-xs text-muted">
-              Se marca en amarillo cuando el stock llega a este número o menos.
-            </span>
+            <span className="text-xs text-muted">{t('productForm.lowStockHelp')}</span>
           </label>
           {error && (
             <p className="rounded-[10px] bg-danger-soft px-2.5 py-2 text-danger" role="alert">
@@ -325,18 +322,18 @@ export function ProductForm({
                 disabled={locked}
                 onClick={() => void onDelete()}
               >
-                Eliminar
+                {t('productForm.remove')}
               </button>
             )}
             <button type="button" className={btnGhost()} disabled={locked} onClick={onClose}>
-              Cancelar
+              {t('common.cancel')}
             </button>
             <button
               type="submit"
               className={btnPrimary('min-h-12 flex-1')}
               disabled={locked || addingCategory}
             >
-              {saving ? 'Guardando…' : submitLabel}
+              {saving ? t('common.saving') : submitLabel}
             </button>
           </div>
         </form>

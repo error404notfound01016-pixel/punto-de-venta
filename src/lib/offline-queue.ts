@@ -169,13 +169,26 @@ export function buildPendingCheckout(
   cart: { productId: string; quantity: number }[],
   input: CheckoutInput,
   clientId = createClientId(),
+  t?: (key: string, params?: Record<string, string | number>) => string,
 ): PendingCheckout | { error: string } {
+  const msg = (key: string, params?: Record<string, string | number>, fallback?: string) =>
+    t ? t(key, params) : (fallback ?? key)
   const items: PendingCheckoutItem[] = []
   for (const line of cart) {
     const product = products.find((item) => item.id === line.productId)
-    if (!product) return { error: 'Hay un producto del ticket que ya no está en el catálogo' }
+    if (!product) {
+      return {
+        error: msg(
+          'cart.lineGone',
+          undefined,
+          'Hay un producto del ticket que ya no está en el catálogo',
+        ),
+      }
+    }
     if (product.stock < line.quantity) {
-      return { error: `No alcanza el stock de ${product.name}` }
+      return {
+        error: msg('cart.insufficientStock', { name: product.name }, `No alcanza el stock de ${product.name}`),
+      }
     }
     items.push({
       productId: product.id,
@@ -185,7 +198,9 @@ export function buildPendingCheckout(
       unitPrice: product.price,
     })
   }
-  if (items.length === 0) return { error: 'El ticket está vacío' }
+  if (items.length === 0) {
+    return { error: msg('cart.emptyTicket', undefined, 'El ticket está vacío') }
+  }
 
   const subtotal = roundMoney(items.reduce((sum, item) => sum + item.unitPrice * item.quantity, 0))
   const mode = input.discountPercent != null && input.discountPercent > 0 ? 'percent' : 'amount'

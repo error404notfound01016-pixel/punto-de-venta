@@ -1,4 +1,5 @@
 import { createContext, useContext } from 'react'
+import type { UiLanguage } from './i18n/locales'
 import type { StaffUser } from './lib/auth'
 import type { BusinessInfo } from './lib/auth'
 import type { BusinessEntitlements } from './lib/entitlements'
@@ -29,6 +30,7 @@ export type AuthValue = {
     email?: string
   }) => Promise<void>
   logout: () => Promise<void>
+  setUiLanguage: (language: UiLanguage) => Promise<void>
 }
 
 export const AuthContext = createContext<AuthValue | null>(null)

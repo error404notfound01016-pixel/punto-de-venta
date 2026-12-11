@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { useT } from '../i18n-context'
 import { productMatches } from '../lib/catalog'
 import { clearInventoryDraft, loadInventoryDraft, saveInventoryDraft } from '../lib/inventory-draft'
 import { applyInventoryCount } from '../lib/stock-api'
@@ -9,6 +10,7 @@ import { useEntitlements } from '../use-entitlements'
 import type { Product } from '../types'
 
 export function InventoryView() {
+  const t = useT()
   const { products, refresh, busy } = useStore()
   const entitlements = useEntitlements()
   const canInventory = entitlements.can('inventory')
@@ -94,7 +96,7 @@ export function InventoryView() {
   }
 
   const clearDraft = () => {
-    const accepted = window.confirm('¿Borrar todos los conteos guardados en este dispositivo?')
+    const accepted = window.confirm(t('inventory.clearConfirm'))
     if (!accepted) return
     setDraft({})
     clearInventoryDraft()
@@ -105,19 +107,22 @@ export function InventoryView() {
   const apply = async () => {
     if (locked) return
     if (countedLines.length === 0) {
-      setError('Contá al menos un producto')
+      setError(t('inventory.countAtLeastOne'))
       return
     }
     if (reason.trim().length < 3) {
-      setError('Ingresá un motivo de al menos 3 caracteres')
+      setError(t('voidSale.reasonShort'))
       return
     }
     if (diffLines.length === 0) {
-      setError('No hay diferencias para aplicar (todos coinciden con el sistema)')
+      setError(t('inventory.noDiffsToApply'))
       return
     }
     const accepted = window.confirm(
-      `Se van a ajustar ${diffLines.length} producto${diffLines.length === 1 ? '' : 's'} según el conteo. ¿Continuar?`,
+      t('inventory.applyConfirm', {
+        count: diffLines.length,
+        plural: diffLines.length === 1 ? '' : 's',
+      }),
     )
     if (!accepted) return
 
@@ -136,10 +141,14 @@ export function InventoryView() {
       setDraft(remaining)
       setReason('')
       setNotice(
-        `Inventario aplicado: ${result.adjusted} ajustado${result.adjusted === 1 ? '' : 's'}, ${result.unchanged} sin cambio.`,
+        t('inventory.applied', {
+          adjusted: result.adjusted,
+          adjPlural: result.adjusted === 1 ? '' : 's',
+          unchanged: result.unchanged,
+        }),
       )
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'No se pudo aplicar el inventario')
+      setError(err instanceof Error ? err.message : t('inventory.applyFailed'))
     } finally {
       setSaving(false)
     }
@@ -149,38 +158,36 @@ export function InventoryView() {
     <div className="flex min-h-0 flex-1 flex-col gap-3">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="text-xl font-bold tracking-tight">Inventario físico</h1>
-          <p className="max-w-[52ch] text-sm text-muted">
-            Anotá lo contado. Al aplicar, el stock del sistema se iguala y queda en el historial.
-          </p>
+          <h1 className="text-xl font-bold tracking-tight">{t('inventory.title')}</h1>
+          <p className="max-w-[52ch] text-sm text-muted">{t('inventory.help')}</p>
         </div>
         <div className="flex flex-wrap gap-2">
           <button type="button" className={btnGhost()} disabled={locked} onClick={fillSystemStock}>
-            Completar vacíos con stock
+            {t('inventory.fillEmpty')}
           </button>
           <button type="button" className={btnGhost()} disabled={locked} onClick={clearDraft}>
-            Limpiar conteos
+            {t('inventory.clearCounts')}
           </button>
         </div>
       </div>
 
       {!canInventory && (
         <p className="rounded-[10px] bg-amber-soft px-2.5 py-2 text-sm text-amber" role="status">
-          {entitlements.upgradeMessage('inventory')} Revisá Configuración → Plan.
+          {entitlements.upgradeMessage('inventory')} {t('billing.checkPlan')}
         </p>
       )}
 
       <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
         <p className={panel('px-3.5 py-3')}>
-          <span className="block text-[13px] text-muted">Contados</span>
+          <span className="block text-[13px] text-muted">{t('inventory.counted')}</span>
           <strong className="mt-0.5 block text-2xl tabular-nums">{countedLines.length}</strong>
         </p>
         <p className={panel('px-3.5 py-3')}>
-          <span className="block text-[13px] text-muted">Con diferencia</span>
+          <span className="block text-[13px] text-muted">{t('inventory.withDiff')}</span>
           <strong className="mt-0.5 block text-2xl tabular-nums">{diffLines.length}</strong>
         </p>
         <p className={panel('px-3.5 py-3')}>
-          <span className="block text-[13px] text-muted">Pendientes de contar</span>
+          <span className="block text-[13px] text-muted">{t('inventory.pending')}</span>
           <strong className="mt-0.5 block text-2xl tabular-nums">
             {Math.max(0, products.length - countedLines.length)}
           </strong>
@@ -189,22 +196,22 @@ export function InventoryView() {
 
       <div className="flex flex-wrap items-end gap-2">
         <label className={fieldLabel('min-w-[180px] flex-1')}>
-          Buscar
+          {t('common.search')}
           <input
             value={query}
             onChange={(event) => setQuery(event.target.value)}
-            placeholder="Nombre o código"
+            placeholder={t('products.nameOrCode')}
             className={fieldInput()}
           />
         </label>
         <label className={fieldLabel('min-w-[140px]')}>
-          Categoría
+          {t('inventory.category')}
           <select
             value={category}
             onChange={(event) => setCategory(event.target.value === 'all' ? 'all' : event.target.value)}
             className={fieldInput()}
           >
-            <option value="all">Todas</option>
+            <option value="all">{t('common.all')}</option>
             {categories.map((item) => (
               <option key={item} value={item}>
                 {item}
@@ -218,7 +225,7 @@ export function InventoryView() {
           className={chip(diffsOnly, 'h-11 rounded-xl px-3.5 font-bold')}
           onClick={() => setDiffsOnly((value) => !value)}
         >
-          Solo diferencias
+          {t('inventory.onlyDiff')}
         </button>
         <button
           type="button"
@@ -226,7 +233,7 @@ export function InventoryView() {
           className={chip(uncountedOnly, 'h-11 rounded-xl px-3.5 font-bold')}
           onClick={() => setUncountedOnly((value) => !value)}
         >
-          Sin contar
+          {t('inventory.uncounted')}
         </button>
       </div>
 
@@ -243,7 +250,7 @@ export function InventoryView() {
 
       <div className="min-h-0 flex-1 overflow-auto">
         {rows.length === 0 ? (
-          <p className="px-2 py-6 text-muted">No hay productos para mostrar con esos filtros.</p>
+          <p className="px-2 py-6 text-muted">{t('inventory.noProductsFiltered')}</p>
         ) : (
           <ul className="flex flex-col gap-2">
             {rows.map(({ product, raw, diff }) => (
@@ -258,11 +265,11 @@ export function InventoryView() {
                   </small>
                 </span>
                 <span className="text-sm">
-                  <span className="block text-xs text-muted">Sistema</span>
+                  <span className="block text-xs text-muted">{t('inventory.system')}</span>
                   <strong className="tabular-nums">{product.stock}</strong>
                 </span>
                 <label className="text-sm">
-                  <span className="block text-xs text-muted">Contado</span>
+                  <span className="block text-xs text-muted">{t('inventory.countedCol')}</span>
                   <input
                     value={raw}
                     onChange={(event) => setCounted(product.id, event.target.value)}
@@ -273,7 +280,7 @@ export function InventoryView() {
                   />
                 </label>
                 <span className="text-sm">
-                  <span className="block text-xs text-muted">Dif.</span>
+                  <span className="block text-xs text-muted">{t('inventory.diff')}</span>
                   <strong
                     className={cn(
                       'tabular-nums',
@@ -297,12 +304,12 @@ export function InventoryView() {
 
       <div className={panel('flex flex-col gap-3 p-4')}>
         <label className={fieldLabel()}>
-          Motivo del inventario
+          {t('inventory.reason')}
           <input
             value={reason}
             onChange={(event) => setReason(event.target.value)}
             maxLength={200}
-            placeholder="Ej: inventario mensual marzo"
+            placeholder={t('inventory.reasonPlaceholder')}
             disabled={locked}
             className={fieldInput()}
           />
@@ -310,8 +317,11 @@ export function InventoryView() {
         <div className="flex flex-wrap items-center gap-2">
           <p className="mr-auto text-sm text-muted">
             {diffLines.length === 0
-              ? 'Sin diferencias para aplicar.'
-              : `Se ajustarán ${diffLines.length} producto${diffLines.length === 1 ? '' : 's'}.`}
+              ? t('inventory.noDiffsFooter')
+              : t('inventory.willAdjust', {
+                  count: diffLines.length,
+                  plural: diffLines.length === 1 ? '' : 's',
+                })}
           </p>
           <button
             type="button"
@@ -319,7 +329,7 @@ export function InventoryView() {
             disabled={locked || diffLines.length === 0}
             onClick={() => void apply()}
           >
-            {saving ? 'Aplicando…' : 'Aplicar inventario'}
+            {saving ? t('inventory.applying') : t('inventory.apply')}
           </button>
         </div>
       </div>

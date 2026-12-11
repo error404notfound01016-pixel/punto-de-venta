@@ -7,6 +7,23 @@ export const PAYMENT_METHODS = [
 
 export type PaymentMethod = (typeof PAYMENT_METHODS)[number]['id']
 
+const PAYMENT_LABEL_KEYS: Record<PaymentMethod, string> = {
+  efectivo: 'payment.cash',
+  debito: 'payment.debit',
+  credito: 'payment.credit',
+  transferencia: 'payment.transfer',
+}
+
+/** Localized payment label for UI. Falls back to Spanish PAYMENT_METHODS labels. */
+export function getPaymentLabel(
+  id: PaymentMethod,
+  t: (key: string, params?: Record<string, string | number>) => string,
+): string {
+  const key = PAYMENT_LABEL_KEYS[id]
+  if (key) return t(key)
+  return PAYMENT_METHODS.find((item) => item.id === id)?.label ?? id
+}
+
 export type Product = {
   id: string
   barcode: string

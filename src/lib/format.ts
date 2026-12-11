@@ -1,4 +1,6 @@
-import { PAYMENT_METHODS, type PaymentMethod, type Product } from '../types'
+import { t as translate, type UiLanguage } from '../i18n'
+import { getPaymentLabel, PAYMENT_METHODS, type PaymentMethod, type Product } from '../types'
+import { getActiveTimeZone, zonedDateKey } from './timezone'
 
 export const DEFAULT_LOW_STOCK = 5
 
@@ -21,41 +23,55 @@ export function roundMoney(value: number): number {
   return Math.round(value * 100) / 100
 }
 
-export function formatDateTime(iso: string): string {
+export function formatDateTime(iso: string, timeZone = getActiveTimeZone()): string {
   return new Intl.DateTimeFormat('es-AR', {
     dateStyle: 'short',
     timeStyle: 'short',
+    timeZone,
   }).format(new Date(iso))
 }
 
-export function formatDate(iso: string): string {
+export function formatDate(iso: string, timeZone = getActiveTimeZone()): string {
   return new Intl.DateTimeFormat('es-AR', {
     dateStyle: 'medium',
+    timeZone,
   }).format(new Date(iso))
 }
 
-export function isToday(iso: string, now = new Date()): boolean {
-  const date = new Date(iso)
-  return (
-    date.getFullYear() === now.getFullYear() &&
-    date.getMonth() === now.getMonth() &&
-    date.getDate() === now.getDate()
-  )
+export function isToday(iso: string, now = new Date(), timeZone = getActiveTimeZone()): boolean {
+  return zonedDateKey(new Date(iso), timeZone) === zonedDateKey(now, timeZone)
 }
 
 export function ticketNumber(value: number): string {
   return String(value).padStart(4, '0')
 }
 
-export function itemCountLabel(count: number): string {
+export function itemCountLabel(count: number, lang?: UiLanguage): string {
+  if (lang) {
+    return count === 1
+      ? translate(lang, 'common.articleOne')
+      : translate(lang, 'common.articleMany', { count })
+  }
   return count === 1 ? '1 artículo' : `${count} artículos`
 }
 
-export function paymentLabel(method: PaymentMethod): string {
+export function paymentLabel(method: PaymentMethod, lang?: UiLanguage): string {
+  if (lang) {
+    return getPaymentLabel(method, (key, params) => translate(lang, key, params))
+  }
   return PAYMENT_METHODS.find((item) => item.id === method)?.label ?? method
 }
 
-export function stockLabel(stock: number, lowStockThreshold = DEFAULT_LOW_STOCK): string {
+export function stockLabel(
+  stock: number,
+  lowStockThreshold = DEFAULT_LOW_STOCK,
+  lang?: UiLanguage,
+): string {
+  if (lang) {
+    if (stock <= 0) return translate(lang, 'common.noStock')
+    if (stock <= lowStockThreshold) return translate(lang, 'common.stockLeft', { stock })
+    return translate(lang, 'common.stockUnits', { stock })
+  }
   if (stock <= 0) return 'Sin stock'
   if (stock <= lowStockThreshold) return `Quedan ${stock}`
   return `${stock} u.`

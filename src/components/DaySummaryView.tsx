@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { useI18n, useT } from '../i18n-context'
 import { DateRangeBar } from './DateRangeBar'
 import { ExportFormatButton } from './ExportFormatButton'
 import { buildSalesSummary } from '../lib/day-summary'
@@ -11,6 +12,8 @@ import { useStore } from '../store-context'
 import { useEntitlements } from '../use-entitlements'
 
 export function DaySummaryView() {
+  const t = useT()
+  const { lang } = useI18n()
   const { sales, products } = useStore()
   const entitlements = useEntitlements()
   const canExport = entitlements.can('export')
@@ -23,21 +26,21 @@ export function DaySummaryView() {
     <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-auto">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="text-xl font-bold tracking-tight">Resumen</h1>
+          <h1 className="text-xl font-bold tracking-tight">{t('reports.summary')}</h1>
           <p className="text-sm capitalize text-muted">{summary.dateLabel}</p>
         </div>
         {canExport ? (
           <ExportFormatButton
-            label="Exportar"
+            label={t('reports.export')}
             variant="ghost"
             onExport={(format) => {
               exportDaySummary(sales, products, format, range)
               setNotice(
                 format === 'csv'
-                  ? 'Resumen exportado en CSV.'
+                  ? t('reports.exportedSummaryCsv')
                   : format === 'excel'
-                    ? 'Resumen exportado en Excel.'
-                    : 'Resumen exportado en PDF.',
+                    ? t('reports.exportedSummaryExcel')
+                    : t('reports.exportedSummaryPdf'),
               )
             }}
           />
@@ -60,20 +63,20 @@ export function DaySummaryView() {
       )}
 
       <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-4">
-        <StatCard label="Tickets" value={String(summary.ticketCount)} />
-        <StatCard label="Artículos" value={String(summary.itemCount)} />
-        <StatCard label="Total cobrado" value={formatMoney(summary.salesTotal)} />
+        <StatCard label={t('reports.tickets')} value={String(summary.ticketCount)} />
+        <StatCard label={t('reports.items')} value={String(summary.itemCount)} />
+        <StatCard label={t('reports.totalCharged')} value={formatMoney(summary.salesTotal)} />
         <StatCard
-          label="Ticket promedio"
+          label={t('reports.avgTicket')}
           value={summary.ticketCount === 0 ? '—' : formatMoney(summary.averageTicket)}
         />
       </div>
 
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
         <section className={panel('flex flex-col gap-3 p-4')}>
-          <h2 className="font-bold">Por medio de pago</h2>
+          <h2 className="font-bold">{t('reports.byPayment')}</h2>
           {summary.payments.length === 0 ? (
-            <p className="text-sm text-muted">No hay cobros en este período.</p>
+            <p className="text-sm text-muted">{t('reports.noPaymentsInPeriod')}</p>
           ) : (
             <ul className="flex flex-col gap-3">
               {summary.payments.map((row) => (
@@ -98,9 +101,9 @@ export function DaySummaryView() {
         </section>
 
         <section className={panel('flex flex-col gap-3 p-4')}>
-          <h2 className="font-bold">Más vendidos</h2>
+          <h2 className="font-bold">{t('reports.topSold')}</h2>
           {summary.topProducts.length === 0 ? (
-            <p className="text-sm text-muted">Cuando haya ventas en el período, acá van los top.</p>
+            <p className="text-sm text-muted">{t('reports.topSoldEmpty')}</p>
           ) : (
             <ul className="flex flex-col gap-2">
               {summary.topProducts.map((row, index) => (
@@ -114,7 +117,7 @@ export function DaySummaryView() {
                   <span className="min-w-0 flex-1">
                     <strong className="block truncate">{row.name}</strong>
                     <span className="text-xs text-muted">
-                      {row.quantity} u. · {row.barcode}
+                      {row.quantity} {t('common.unitsShort')} · {row.barcode}
                     </span>
                   </span>
                   <strong className="tabular-nums">{formatMoney(row.total)}</strong>
@@ -127,11 +130,11 @@ export function DaySummaryView() {
 
       <section className={panel('flex flex-col gap-3 p-4')}>
         <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <h2 className="font-bold">Stock bajo</h2>
-          <span className="text-xs text-muted">Según el umbral de cada producto (ahora)</span>
+          <h2 className="font-bold">{t('reports.lowStock')}</h2>
+          <span className="text-xs text-muted">{t('reports.lowStockNowHint')}</span>
         </div>
         {summary.lowStock.length === 0 ? (
-          <p className="text-sm text-muted">Ningún producto está en stock bajo ahora.</p>
+          <p className="text-sm text-muted">{t('reports.noLowStockNow')}</p>
         ) : (
           <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-3">
             {summary.lowStock.map((product) => (
@@ -149,7 +152,7 @@ export function DaySummaryView() {
                     product.stock <= 0 ? 'bg-danger-soft text-danger' : 'bg-amber-soft text-amber',
                   )}
                 >
-                  {stockLabel(product.stock, product.lowStockThreshold)}
+                  {stockLabel(product.stock, product.lowStockThreshold, lang)}
                 </span>
               </li>
             ))}

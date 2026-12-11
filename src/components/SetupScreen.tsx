@@ -1,3 +1,4 @@
+import { useT } from '../i18n-context'
 import { LoadingScreen } from './LoadingScreen'
 import { btnPrimary, panel } from '../lib/ui'
 import { useSettings } from '../settings-context'
@@ -27,12 +28,15 @@ function AuthSetupScreen({
   error?: string | null
   onRetry?: () => void
 }) {
+  const t = useT()
   if (mode === 'missing-config') {
     return (
       <div className="grid min-h-dvh place-items-center p-6">
         <div className={panel('flex w-full max-w-[560px] flex-col gap-3 p-7')}>
-          <p className="text-xs font-bold tracking-[0.12em] text-muted uppercase">Configuración</p>
-          <h1 className="text-[28px] font-bold tracking-tight">Falta conectar Supabase</h1>
+          <p className="text-xs font-bold tracking-[0.12em] text-muted uppercase">
+            {t('setup.sectionLabel')}
+          </p>
+          <h1 className="text-[28px] font-bold tracking-tight">{t('setup.missingConfig')}</h1>
           <MigrationSteps includeEnv />
         </div>
       </div>
@@ -43,10 +47,10 @@ function AuthSetupScreen({
     <div className="grid min-h-dvh place-items-center p-6">
       <div className={panel('flex w-full max-w-[560px] flex-col gap-3 p-7')}>
         <p className="text-xs font-bold tracking-[0.12em] text-muted uppercase">
-          {mode === 'needs-migration' ? 'Migración' : 'Error'}
+          {mode === 'needs-migration' ? t('setup.migration') : t('setup.error')}
         </p>
         <h1 className="text-[28px] font-bold tracking-tight">
-          {mode === 'needs-migration' ? 'Falta la migración multi-negocio' : 'No se pudo validar la sesión'}
+          {mode === 'needs-migration' ? t('setup.needMigration') : t('setup.sessionFailed')}
         </h1>
         {error && (
           <p className="rounded-[10px] bg-danger-soft px-2.5 py-2 text-danger" role="alert">
@@ -54,7 +58,7 @@ function AuthSetupScreen({
           </p>
         )}
         <p>
-          En el SQL Editor de Supabase ejecutá{' '}
+          {t('setup.runSqlEditor')}{' '}
           <code className="rounded-md bg-paper px-1.5 py-0.5 font-mono text-[0.92em]">
             supabase/migrations/012_businesses.sql
           </code>
@@ -63,7 +67,7 @@ function AuthSetupScreen({
         <MigrationSteps />
         {onRetry && (
           <button type="button" className={btnPrimary('self-start')} onClick={onRetry}>
-            Reintentar
+            {t('common.retry')}
           </button>
         )}
       </div>
@@ -72,6 +76,7 @@ function AuthSetupScreen({
 }
 
 function DataSetupScreen() {
+  const t = useT()
   const store = useStore()
   const settings = useSettings()
 
@@ -88,15 +93,17 @@ function DataSetupScreen() {
   }
 
   if (loading && !error) {
-    return <LoadingScreen label="Cargando…" />
+    return <LoadingScreen label={t('common.loading')} />
   }
 
   if (missingConfig) {
     return (
       <div className="grid min-h-dvh place-items-center p-6">
         <div className={panel('flex w-full max-w-[560px] flex-col gap-3 p-7')}>
-          <p className="text-xs font-bold tracking-[0.12em] text-muted uppercase">Configuración</p>
-          <h1 className="text-[28px] font-bold tracking-tight">Falta conectar Supabase</h1>
+          <p className="text-xs font-bold tracking-[0.12em] text-muted uppercase">
+            {t('setup.sectionLabel')}
+          </p>
+          <h1 className="text-[28px] font-bold tracking-tight">{t('setup.missingConfig')}</h1>
           <MigrationSteps includeEnv />
         </div>
       </div>
@@ -106,14 +113,14 @@ function DataSetupScreen() {
   return (
     <div className="grid min-h-dvh place-items-center p-6">
       <div className={panel('flex w-full max-w-[560px] flex-col gap-3 p-7')}>
-        <p className="text-xs font-bold tracking-[0.12em] text-muted uppercase">Error</p>
-        <h1 className="text-[28px] font-bold tracking-tight">No se pudo hablar con la base</h1>
+        <p className="text-xs font-bold tracking-[0.12em] text-muted uppercase">{t('setup.error')}</p>
+        <h1 className="text-[28px] font-bold tracking-tight">{t('setup.dbFailed')}</h1>
         <p className="rounded-[10px] bg-danger-soft px-2.5 py-2 text-danger" role="alert">
-          {error ?? 'Error desconocido'}
+          {error ?? t('setup.unknownError')}
         </p>
         <MigrationSteps />
         <button type="button" className={btnPrimary('self-start')} disabled={busy} onClick={retry}>
-          Reintentar
+          {t('common.retry')}
         </button>
       </div>
     </div>
@@ -121,11 +128,12 @@ function DataSetupScreen() {
 }
 
 function MigrationSteps({ includeEnv = false }: { includeEnv?: boolean }) {
+  const t = useT()
   return (
     <>
       <ol className="flex list-decimal flex-col gap-2 pl-5 text-ink">
         <li>
-          En <strong>SQL Editor</strong>, ejecutá en orden:
+          {t('setup.runSqlOrder')}
           <ul className="mt-2 list-disc pl-5 text-sm">
             <li>
               <code className="rounded-md bg-paper px-1.5 py-0.5 font-mono text-[0.92em]">001_init.sql</code>
@@ -244,28 +252,28 @@ function MigrationSteps({ includeEnv = false }: { includeEnv?: boolean }) {
               </code>
             </li>
             <li>
-              <code className="rounded-md bg-paper px-1.5 py-0.5 font-mono text-[0.92em]">seed.sql</code> (opcional)
+              <code className="rounded-md bg-paper px-1.5 py-0.5 font-mono text-[0.92em]">seed.sql</code>{' '}
+              {t('setup.seedOptional')}
             </li>
           </ul>
         </li>
         {includeEnv && (
           <>
             <li>
-              Copiá <code className="rounded-md bg-paper px-1.5 py-0.5 font-mono text-[0.92em]">.env.example</code> a{' '}
-              <code className="rounded-md bg-paper px-1.5 py-0.5 font-mono text-[0.92em]">.env.local</code> y completá
-              URL + anon key
+              {t('setup.envCopyBefore')}{' '}
+              <code className="rounded-md bg-paper px-1.5 py-0.5 font-mono text-[0.92em]">.env.example</code>{' '}
+              {t('setup.envCopyMid')}{' '}
+              <code className="rounded-md bg-paper px-1.5 py-0.5 font-mono text-[0.92em]">.env.local</code>{' '}
+              {t('setup.envCopyAfter')}
             </li>
             <li>
-              Reiniciá <code className="rounded-md bg-paper px-1.5 py-0.5 font-mono text-[0.92em]">npm run dev</code>
+              {t('setup.envRestartBefore')}{' '}
+              <code className="rounded-md bg-paper px-1.5 py-0.5 font-mono text-[0.92em]">npm run dev</code>
             </li>
           </>
         )}
       </ol>
-      {includeEnv && (
-        <p className="text-sm text-muted">
-          Las claves están en Project Settings → API. Usá la <strong>anon public</strong>, no la service role.
-        </p>
-      )}
+      {includeEnv && <p className="text-sm text-muted">{t('setup.apiKeysHelp')}</p>}
     </>
   )
 }

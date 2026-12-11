@@ -2,6 +2,7 @@ import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from 
 import { ProductForm } from './ProductForm'
 import { ChargeDialog } from './ChargeDialog'
 import { ScanToast, type ScanToastNotice } from './ScanToast'
+import { useI18n, useT } from '../i18n-context'
 import { cleanBarcode, isBarcodeQuery, productMatches } from '../lib/catalog'
 import { formatMoney, isLowStock, itemCountLabel, stockLabel } from '../lib/format'
 import { cn } from '../lib/cn'
@@ -15,11 +16,14 @@ import { useEntitlements } from '../use-entitlements'
 import type { Product } from '../types'
 
 const SAMPLE_BARCODES = ['7791001000017', '7791001000062', '7791001000048']
+const ALL_CATEGORY = 'Todas'
 
 export function PosView({ onRequestOpenShift }: { onRequestOpenShift?: () => void }) {
   const scanId = useId()
   const inputRef = useRef<HTMLInputElement>(null)
   const listRef = useRef<HTMLDivElement>(null)
+  const t = useT()
+  const { lang } = useI18n()
   const { products, lines, total, itemCount, addToCart, setQty, removeFromCart, clearCart, saveProduct, busy } =
     useStore()
   const { settings } = useSettings()
@@ -27,7 +31,7 @@ export function PosView({ onRequestOpenShift }: { onRequestOpenShift?: () => voi
   const { subscriptionExpired, sellBlockedMessage } = useEntitlements()
   const shiftOpen = !settings.cashShiftsEnabled || shiftIsOpen
   const [query, setQuery] = useState('')
-  const [category, setCategory] = useState('Todas')
+  const [category, setCategory] = useState(ALL_CATEGORY)
   const [notice, setNotice] = useState<ScanToastNotice | null>(null)
   const [activeId, setActiveId] = useState<string | null>(null)
   const [charging, setCharging] = useState(false)
@@ -38,7 +42,7 @@ export function PosView({ onRequestOpenShift }: { onRequestOpenShift?: () => voi
 
   const startCharge = useCallback(() => {
     if (subscriptionExpired) {
-      setNotice({ tone: 'error', text: sellBlockedMessage ?? 'Tu suscripción Pro venció.' })
+      setNotice({ tone: 'error', text: sellBlockedMessage ?? t('billing.sellBlocked') })
       return
     }
     if (settings.cashShiftsEnabled && !shiftIsOpen) {
@@ -54,6 +58,7 @@ export function PosView({ onRequestOpenShift }: { onRequestOpenShift?: () => voi
     settings.cashShiftsEnabled,
     shiftIsOpen,
     subscriptionExpired,
+    t,
   ])
 
   const startClear = useCallback(() => {
@@ -77,7 +82,7 @@ export function PosView({ onRequestOpenShift }: { onRequestOpenShift?: () => voi
     a.localeCompare(b, 'es'),
   )
   const visible = products
-    .filter((product) => (category === 'Todas' ? true : product.category === category))
+    .filter((product) => (category === ALL_CATEGORY ? true : product.category === category))
     .filter((product) => productMatches(product, query))
     .sort((a, b) => {
       const aOut = a.stock <= 0 ? 1 : 0
@@ -105,7 +110,7 @@ export function PosView({ onRequestOpenShift }: { onRequestOpenShift?: () => voi
 
   const finishAdd = (product: Product) => {
     if (subscriptionExpired) {
-      setNotice({ tone: 'error', text: sellBlockedMessage ?? 'Tu suscripción Pro venció.' })
+      setNotice({ tone: 'error', text: sellBlockedMessage ?? t('billing.sellBlocked') })
       return false
     }
     const result = addToCart(product.id)
@@ -139,14 +144,14 @@ export function PosView({ onRequestOpenShift }: { onRequestOpenShift?: () => voi
     if (isBarcodeQuery(trimmed)) {
       setNotice({
         tone: 'error',
-        text: `No hay un producto con el código ${compact}`,
+        text: t('pos.unknownCode', { code: compact }),
         barcode: compact,
       })
       return
     }
     setNotice({
       tone: 'error',
-      text: matches.length === 0 ? 'Sin resultados' : 'Hay más de un producto. Elegí uno de la lista.',
+      text: matches.length === 0 ? t('pos.noResults') : t('pos.multiMatch'),
     })
   }
 
@@ -165,60 +170,55 @@ export function PosView({ onRequestOpenShift }: { onRequestOpenShift?: () => voi
     <div className="flex min-h-0 flex-1 flex-col gap-3 max-md:pb-21">
       {settings.cashShiftsEnabled && !shiftIsOpen && (
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-amber bg-amber-soft px-3.5 py-3">
-          <p className="text-sm text-amber">
-            La caja está cerrada. Abrila para poder cobrar ventas.
-          </p>
+          <p className="text-sm text-amber">{t('pos.shiftClosed')}</p>
           <button
             type="button"
             data-kiosk-allow-focus
             className={btnPrimary('min-h-10')}
             onClick={() => onRequestOpenShift?.()}
           >
-            Abrir caja
+            {t('pos.openShift')}
           </button>
         </div>
       )}
 
       {subscriptionExpired && (
         <div className="rounded-2xl border border-amber/40 bg-amber-soft px-3.5 py-3 text-sm text-amber">
-          {sellBlockedMessage}
+          {sellBlockedMessage ?? t('billing.sellBlocked')}
         </div>
       )}
 
       {kioskEnabled && !fullscreen && (
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-brand bg-brand-soft px-3.5 py-3">
-          <p className="text-sm text-brand-dark">
-            Modo kiosco activo. Entrá a pantalla completa para el mostrador. Atajos: F2 escanear · F4
-            cobrar · F9 vaciar.
-          </p>
+          <p className="text-sm text-brand-dark">{t('pos.kioskOn')}</p>
           <button
             type="button"
             data-kiosk-allow-focus
             className={btnPrimary('min-h-10')}
             onClick={() => void requestFullscreen()}
           >
-            Pantalla completa
+            {t('pos.fullscreen')}
           </button>
         </div>
       )}
 
       {kioskEnabled && fullscreen && (
         <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted">
-          <span>Kiosco · F2 escanear · F4 cobrar · F9 vaciar · Esc sale de pantalla completa</span>
+          <span>{t('pos.kioskOn')}</span>
           <button
             type="button"
             data-kiosk-allow-focus
             className={btnGhost('min-h-9 px-3 text-xs')}
             onClick={() => void toggleFullscreen()}
           >
-            Salir de pantalla completa
+            {t('pos.exitFullscreen')}
           </button>
         </div>
       )}
 
       <form className="flex flex-col gap-1.5" onSubmit={onSubmit}>
         <label htmlFor={scanId} className="text-[13px] text-muted">
-          Escanear producto
+          {t('pos.scanProduct')}
         </label>
         <div className="relative flex items-center gap-2">
           <BarcodeIcon />
@@ -235,7 +235,7 @@ export function PosView({ onRequestOpenShift }: { onRequestOpenShift?: () => voi
               event.preventDefault()
               submitQuery(query)
             }}
-            placeholder="Código o nombre"
+            placeholder={t('pos.codeOrName')}
             autoFocus
             autoComplete="off"
             autoCapitalize="off"
@@ -248,12 +248,12 @@ export function PosView({ onRequestOpenShift }: { onRequestOpenShift?: () => voi
             className={btnPrimary('h-13 shrink-0 px-4.5')}
             disabled={subscriptionExpired}
           >
-            Agregar
+            {t('common.add')}
           </button>
         </div>
         {settings.showScanHints && samples.length > 0 && query === '' && itemCount === 0 && (
           <p className="text-[13px] text-muted">
-            El lector escribe el código y manda Enter. Sin lector, probá{' '}
+            {t('pos.scanHint')}{' '}
             {samples.map((product, index) => (
               <span key={product.id}>
                 {index > 0 ? ' · ' : null}
@@ -285,11 +285,16 @@ export function PosView({ onRequestOpenShift }: { onRequestOpenShift?: () => voi
       <div className="grid min-h-0 flex-1 grid-cols-1 gap-4 max-md:flex max-md:flex-col md:grid-cols-[minmax(0,1fr)_400px]">
         <section
           className="flex min-h-0 flex-col rounded-2xl border border-line bg-card shadow-panel max-md:order-2"
-          aria-label="Productos"
+          aria-label={t('pos.products')}
         >
           <div className="flex flex-wrap gap-2 px-3 pt-3">
-            <button type="button" aria-pressed={category === 'Todas'} className={chip(category === 'Todas')} onClick={() => setCategory('Todas')}>
-              Todas
+            <button
+              type="button"
+              aria-pressed={category === ALL_CATEGORY}
+              className={chip(category === ALL_CATEGORY)}
+              onClick={() => setCategory(ALL_CATEGORY)}
+            >
+              {t('common.all')}
             </button>
             {filterCategories.map((item) => (
               <button
@@ -304,7 +309,7 @@ export function PosView({ onRequestOpenShift }: { onRequestOpenShift?: () => voi
             ))}
           </div>
           {visible.length === 0 ? (
-            <p className="px-2 py-6 text-muted">Ningún producto coincide con la búsqueda.</p>
+            <p className="px-2 py-6 text-muted">{t('pos.noMatch')}</p>
           ) : (
             <div className="grid min-h-0 grid-cols-[repeat(auto-fill,minmax(168px,1fr))] gap-2.5 overflow-auto p-3 max-md:overflow-visible">
               {visible.map((product) => {
@@ -336,7 +341,7 @@ export function PosView({ onRequestOpenShift }: { onRequestOpenShift?: () => voi
                     <span className="mt-auto flex w-full items-baseline justify-between gap-2">
                       <em className="not-italic font-bold tabular-nums text-brand-dark">{formatMoney(product.price)}</em>
                       <span className={cn('text-sm', isLowStock(product) ? 'text-amber' : 'text-muted')}>
-                        {stockLabel(product.stock, product.lowStockThreshold)}
+                        {stockLabel(product.stock, product.lowStockThreshold, lang)}
                       </span>
                     </span>
                   </button>
@@ -348,15 +353,15 @@ export function PosView({ onRequestOpenShift }: { onRequestOpenShift?: () => voi
 
         <aside
           className="flex min-h-0 flex-col rounded-2xl border border-line bg-card shadow-panel max-md:order-1 max-md:max-h-[48vh]"
-          aria-label="Ticket actual"
+          aria-label={t('pos.currentTicket')}
         >
           <header className="flex items-center justify-between gap-2.5 px-4 py-3.5">
-            <h2 className="text-xl font-bold tracking-tight">Ticket</h2>
-            <span className="text-sm text-muted">{itemCountLabel(itemCount)}</span>
+            <h2 className="text-xl font-bold tracking-tight">{t('pos.ticket')}</h2>
+            <span className="text-sm text-muted">{itemCountLabel(itemCount, lang)}</span>
           </header>
           <div className="min-h-0 flex-1 overflow-auto px-2.5 max-md:overflow-visible" ref={listRef}>
             {lines.length === 0 ? (
-              <p className="px-2 py-6 text-muted">Escaneá un producto para empezar el ticket.</p>
+              <p className="px-2 py-6 text-muted">{t('pos.emptyCart')}</p>
             ) : (
               lines.map((line) => (
                 <div
@@ -370,19 +375,21 @@ export function PosView({ onRequestOpenShift }: { onRequestOpenShift?: () => voi
                 >
                   <div className="flex min-w-0 flex-col max-md:[grid-area:name]">
                     <strong className="wrap-break-word">{line.product.name}</strong>
-                    <span className="text-xs text-muted">{formatMoney(line.product.price)} c/u</span>
+                    <span className="text-xs text-muted">
+                      {formatMoney(line.product.price)} {t('common.each')}
+                    </span>
                   </div>
                   <div className="flex items-center gap-1 max-md:[grid-area:qty]">
                     <button
                       type="button"
-                      aria-label={`Restar uno a ${line.product.name}`}
+                      aria-label={t('pos.qtyMinus', { name: line.product.name })}
                       className="size-8.5 rounded-lg border border-line bg-white"
                       onClick={() => changeQty(line.product, line.quantity - 1)}
                     >
                       −
                     </button>
                     <input
-                      aria-label={`Cantidad de ${line.product.name}`}
+                      aria-label={t('pos.qtyOf', { name: line.product.name })}
                       inputMode="numeric"
                       value={line.quantity}
                       onChange={(event) => {
@@ -394,7 +401,7 @@ export function PosView({ onRequestOpenShift }: { onRequestOpenShift?: () => voi
                     />
                     <button
                       type="button"
-                      aria-label={`Sumar uno a ${line.product.name}`}
+                      aria-label={t('pos.qtyPlus', { name: line.product.name })}
                       disabled={line.quantity >= line.product.stock}
                       className="size-8.5 rounded-lg border border-line bg-white disabled:opacity-55"
                       onClick={() => changeQty(line.product, line.quantity + 1)}
@@ -408,7 +415,7 @@ export function PosView({ onRequestOpenShift }: { onRequestOpenShift?: () => voi
                   <button
                     type="button"
                     className="size-8.5 rounded-lg border border-line bg-white text-xl leading-none text-muted max-md:[grid-area:remove]"
-                    aria-label={`Quitar ${line.product.name}`}
+                    aria-label={t('pos.qtyRemove', { name: line.product.name })}
                     onClick={() => removeFromCart(line.product.id)}
                   >
                     ×
@@ -419,12 +426,12 @@ export function PosView({ onRequestOpenShift }: { onRequestOpenShift?: () => voi
           </div>
           <footer className="flex flex-col gap-3 border-t border-line px-4 py-3.5">
             <p className="flex items-baseline justify-between">
-              <span>Total</span>
+              <span>{t('pos.total')}</span>
               <strong className="text-[32px] tracking-tight tabular-nums">{formatMoney(total)}</strong>
             </p>
             {confirmClear ? (
               <div className="flex items-center justify-between gap-2.5">
-                <span>¿Vaciar el ticket?</span>
+                <span>{t('pos.clearConfirm')}</span>
                 <button
                   type="button"
                   className={btnGhost()}
@@ -435,10 +442,10 @@ export function PosView({ onRequestOpenShift }: { onRequestOpenShift?: () => voi
                     focusScan()
                   }}
                 >
-                  Sí, vaciar
+                  {t('pos.clearYes')}
                 </button>
                 <button type="button" className={btnGhost()} onClick={() => setConfirmClear(false)}>
-                  No
+                  {t('common.no')}
                 </button>
               </div>
             ) : (
@@ -450,7 +457,7 @@ export function PosView({ onRequestOpenShift }: { onRequestOpenShift?: () => voi
                   disabled={itemCount === 0}
                   onClick={startClear}
                 >
-                  Vaciar
+                  {t('pos.clear')}
                 </button>
                 <button
                   type="button"
@@ -460,10 +467,10 @@ export function PosView({ onRequestOpenShift }: { onRequestOpenShift?: () => voi
                   onClick={startCharge}
                 >
                   {subscriptionExpired
-                    ? 'Suscripción vencida'
+                    ? t('pos.subExpired')
                     : settings.cashShiftsEnabled && !shiftIsOpen
-                      ? 'Abrir caja'
-                      : `Cobrar ${formatMoney(total)}`}
+                      ? t('pos.openShift')
+                      : t('pos.chargeAmount', { money: formatMoney(total) })}
                 </button>
               </div>
             )}
@@ -481,10 +488,10 @@ export function PosView({ onRequestOpenShift }: { onRequestOpenShift?: () => voi
           onClick={startCharge}
         >
           {subscriptionExpired
-            ? 'Vencida'
+            ? t('pos.expired')
             : settings.cashShiftsEnabled && !shiftIsOpen
-              ? 'Abrir caja'
-              : 'Cobrar'}
+              ? t('pos.openShift')
+              : t('pos.charge')}
         </button>
       </div>
 
@@ -498,8 +505,8 @@ export function PosView({ onRequestOpenShift }: { onRequestOpenShift?: () => voi
       )}
       {draftBarcode != null && (
         <ProductForm
-          title="Cargar producto"
-          submitLabel="Guardar y agregar"
+          title={t('pos.loadProduct')}
+          submitLabel={t('pos.saveAndAdd')}
           categories={categories}
           initial={{
             barcode: draftBarcode,
@@ -521,7 +528,13 @@ export function PosView({ onRequestOpenShift }: { onRequestOpenShift?: () => voi
             setNotice(
               added.ok
                 ? { tone: 'ok', text: `${added.name} × ${added.quantity}` }
-                : { tone: 'error', text: `${result.product.name} quedó cargado. ${added.error}` },
+                : {
+                    tone: 'error',
+                    text: t('pos.productSavedCartError', {
+                      name: result.product.name,
+                      error: added.error,
+                    }),
+                  },
             )
             if (added.ok) setActiveId(result.product.id)
             focusScan()

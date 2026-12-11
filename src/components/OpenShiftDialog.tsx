@@ -1,10 +1,12 @@
 import { useId, useState, type FormEvent } from 'react'
+import { useT } from '../i18n-context'
 import { formatMoney } from '../lib/format'
 import { useEscape, useScrollLock } from '../lib/useDialog'
 import { btnGhost, btnPrimary, fieldInput, fieldLabel } from '../lib/ui'
 import { useShift } from '../shift-context'
 
 export function OpenShiftDialog({ onClose }: { onClose?: () => void }) {
+  const t = useT()
   const titleId = useId()
   const { open, busy, error: shiftError } = useShift()
   const [raw, setRaw] = useState('0')
@@ -18,7 +20,7 @@ export function OpenShiftDialog({ onClose }: { onClose?: () => void }) {
     if (busy) return
     const normalized = raw.trim().replace(',', '.')
     if (!/^\d+(\.\d{1,2})?$/.test(normalized)) {
-      setError('Ingresá un monto válido. Por ejemplo 10000')
+      setError(t('openShift.invalidAmount'))
       return
     }
     const amount = Number(normalized)
@@ -26,7 +28,7 @@ export function OpenShiftDialog({ onClose }: { onClose?: () => void }) {
     void open(amount)
       .then(() => onClose?.())
       .catch((err: unknown) => {
-        setError(err instanceof Error ? err.message : 'No se pudo abrir la caja')
+        setError(err instanceof Error ? err.message : t('openShift.openFailed'))
       })
   }
 
@@ -40,14 +42,12 @@ export function OpenShiftDialog({ onClose }: { onClose?: () => void }) {
         aria-labelledby={titleId}
       >
         <h2 id={titleId} className="text-xl font-bold tracking-tight">
-          Abrir caja
+          {t('openShift.title')}
         </h2>
-        <p className="mt-1 text-sm text-muted">
-          Ingresá el efectivo inicial del cajón. Sin caja abierta no se puede cobrar.
-        </p>
+        <p className="mt-1 text-sm text-muted">{t('openShift.help')}</p>
 
         <label className={fieldLabel('mt-4')}>
-          Efectivo inicial
+          {t('openShift.cashStart')}
           <input
             value={raw}
             onChange={(event) => setRaw(event.target.value)}
@@ -58,7 +58,7 @@ export function OpenShiftDialog({ onClose }: { onClose?: () => void }) {
           />
         </label>
         <p className="mt-1 text-xs text-muted">
-          Vista previa: {formatMoney(Number(raw.replace(',', '.')) || 0)}
+          {t('common.previewLabel')} {formatMoney(Number(raw.replace(',', '.')) || 0)}
         </p>
 
         {(error || shiftError) && (
@@ -70,11 +70,11 @@ export function OpenShiftDialog({ onClose }: { onClose?: () => void }) {
         <div className="mt-4 flex gap-2">
           {onClose && (
             <button type="button" className={btnGhost()} disabled={busy} onClick={onClose}>
-              Ahora no
+              {t('common.notNow')}
             </button>
           )}
           <button type="submit" className={btnPrimary('min-h-12 flex-1')} disabled={busy}>
-            {busy ? 'Abriendo…' : 'Abrir caja'}
+            {busy ? t('openShift.opening') : t('openShift.title')}
           </button>
         </div>
       </form>

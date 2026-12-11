@@ -1,25 +1,29 @@
+import { useT } from '../i18n-context'
 import { formatProPriceLabel } from '../lib/billing'
-import { APP_NAME, APP_TAGLINE, BRAND_FAMILY_MARK, TRIAL_DAYS } from '../lib/brand'
+import { APP_NAME, BRAND_FAMILY_MARK, TRIAL_DAYS } from '../lib/brand'
 import { goToPublicRoute } from '../lib/app-route'
 import { btnGhost, btnPrimary } from '../lib/ui'
+import { LanguageSelect } from './LanguageSelect'
 
 type LandingPageProps = {
   onEnter: (options?: { create?: boolean }) => void
 }
 
 export function LandingPage({ onEnter }: LandingPageProps) {
-  const price = formatProPriceLabel()
+  const t = useT()
+  const price = formatProPriceLabel(t)
 
   return (
     <div className="landing min-h-dvh bg-paper text-ink">
       <header className="landing-nav absolute inset-x-0 top-0 z-20 flex items-center justify-between px-5 py-4 sm:px-8">
         <p className="font-display text-xl font-bold tracking-tight text-cream sm:text-2xl">{APP_NAME}</p>
         <div className="flex items-center gap-2">
+          <LanguageSelect tone="onDark" className="shrink-0" />
           <button type="button" className={btnGhost('border-white/25 bg-white/10 text-cream hover:border-cream')} onClick={() => onEnter()}>
-            Entrar
+            {t('landing.enter')}
           </button>
           <button type="button" className={btnPrimary('hidden sm:inline-flex')} onClick={() => onEnter({ create: true })}>
-            Probar {TRIAL_DAYS} días
+            {t('landing.tryDays', { n: TRIAL_DAYS })}
           </button>
         </div>
       </header>
@@ -33,11 +37,10 @@ export function LandingPage({ onEnter }: LandingPageProps) {
               {APP_NAME}
             </p>
             <h1 className="mt-4 text-2xl font-semibold tracking-tight text-cream sm:text-3xl lg:text-4xl">
-              Cobrá más rápido. Controlá el local sin planillas.
+              {t('landing.heroTitle')}
             </h1>
             <p className="mt-3 max-w-md text-base text-cream/80 sm:text-lg">
-              {APP_TAGLINE}. Probá {TRIAL_DAYS} días gratis con todo Pro; después suscribite para
-              seguir cobrando.
+              {t('landing.heroBody', { tagline: t('brand.appTagline'), n: TRIAL_DAYS })}
             </p>
             <div className="mt-7 flex flex-wrap gap-3">
               <button
@@ -45,7 +48,7 @@ export function LandingPage({ onEnter }: LandingPageProps) {
                 className={btnPrimary('min-w-[10.5rem] px-5 py-3 text-base')}
                 onClick={() => onEnter({ create: true })}
               >
-                Probar {TRIAL_DAYS} días gratis
+                {t('landing.tryDaysFree', { n: TRIAL_DAYS })}
               </button>
               <a
                 href="#precios"
@@ -53,7 +56,7 @@ export function LandingPage({ onEnter }: LandingPageProps) {
                   'min-w-[10.5rem] border-white/30 bg-white/10 px-5 py-3 text-base text-cream hover:border-cream',
                 )}
               >
-                Ver Pro · {price}
+                {t('landing.seePro', { price })}
               </a>
             </div>
           </div>
@@ -63,24 +66,13 @@ export function LandingPage({ onEnter }: LandingPageProps) {
       </section>
 
       <section className="landing-section mx-auto max-w-6xl px-5 py-16 sm:px-8 sm:py-24">
-        <h2 className="font-display text-3xl font-bold tracking-tight sm:text-4xl">Hecho para el mostrador</h2>
-        <p className="mt-3 max-w-2xl text-muted sm:text-lg">
-          Menos fricción en cada venta: catálogo, cobro, turnos y reportes en una sola app pensada para el día a día.
-        </p>
+        <h2 className="font-display text-3xl font-bold tracking-tight sm:text-4xl">{t('landing.madeForCounter')}</h2>
+        <p className="mt-3 max-w-2xl text-muted sm:text-lg">{t('landing.madeForCounterBody')}</p>
         <ul className="mt-10 grid gap-8 sm:grid-cols-3">
           {[
-            {
-              title: 'Caja al toque',
-              body: 'Productos, descuentos y cobro en segundos. Ideal para mostrador con teclado o pantalla táctil.',
-            },
-            {
-              title: 'Equipo con roles',
-              body: 'Cajeros y admins con permisos claros. Usuarios ilimitados en la prueba y en Pro.',
-            },
-            {
-              title: 'Números claros',
-              body: 'Ventas del día, reportes por período y exportes cuando necesitás cerrar con el contador.',
-            },
+            { title: t('landing.featureCash'), body: t('landing.featureCashBody') },
+            { title: t('landing.featureTeam'), body: t('landing.featureTeamBody') },
+            { title: t('landing.featureNumbers'), body: t('landing.featureNumbersBody') },
           ].map((item) => (
             <li key={item.title} className="landing-reveal border-t border-line pt-5">
               <h3 className="text-lg font-bold tracking-tight">{item.title}</h3>
@@ -92,24 +84,24 @@ export function LandingPage({ onEnter }: LandingPageProps) {
 
       <section className="border-y border-line bg-cream/60">
         <div className="landing-section mx-auto max-w-6xl px-5 py-16 sm:px-8 sm:py-20">
-          <h2 className="font-display text-3xl font-bold tracking-tight sm:text-4xl">De la primera venta al cierre</h2>
-          <p className="mt-3 max-w-xl text-muted sm:text-lg">Tres pasos. Sin instalaciones raras ni curvas eternas.</p>
+          <h2 className="font-display text-3xl font-bold tracking-tight sm:text-4xl">{t('landing.stepsTitle')}</h2>
+          <p className="mt-3 max-w-xl text-muted sm:text-lg">{t('landing.stepsBody')}</p>
           <ol className="mt-10 grid gap-8 sm:grid-cols-3">
             {[
               {
                 step: '1',
-                title: 'Creá tu negocio',
-                body: `Código del local, admin y listo. Arrancás con ${TRIAL_DAYS} días de prueba Pro.`,
+                title: t('landing.step1'),
+                body: t('landing.step1Body', { n: TRIAL_DAYS }),
               },
               {
                 step: '2',
-                title: 'Cargá el catálogo',
-                body: 'Productos, precios y stock. Tus cajeros entran con su contraseña.',
+                title: t('landing.step2'),
+                body: t('landing.step2Body'),
               },
               {
                 step: '3',
-                title: 'Pasá a Pro',
-                body: 'Antes de que termine la prueba, activá la suscripción desde Configuración.',
+                title: t('landing.step3'),
+                body: t('landing.step3Body'),
               },
             ].map((item) => (
               <li key={item.step} className="landing-reveal">
@@ -123,50 +115,43 @@ export function LandingPage({ onEnter }: LandingPageProps) {
       </section>
 
       <section id="precios" className="landing-section mx-auto max-w-6xl scroll-mt-8 px-5 py-16 sm:px-8 sm:py-24">
-        <h2 className="font-display text-3xl font-bold tracking-tight sm:text-4xl">Prueba y Pro</h2>
-        <p className="mt-3 max-w-xl text-muted sm:text-lg">
-          Solo hay dos etapas: {TRIAL_DAYS} días de prueba Pro y la suscripción Pro. Sin plan Free
-          limitado.
-        </p>
+        <h2 className="font-display text-3xl font-bold tracking-tight sm:text-4xl">{t('landing.pricingTitle')}</h2>
+        <p className="mt-3 max-w-xl text-muted sm:text-lg">{t('landing.pricingBody', { n: TRIAL_DAYS })}</p>
 
         <div className="mt-10 grid gap-5 lg:grid-cols-2">
           <article className="landing-reveal flex flex-col rounded-2xl border border-line bg-card p-6 shadow-panel sm:p-8">
-            <h3 className="text-xl font-bold tracking-tight">Prueba Pro</h3>
-            <p className="mt-1 text-3xl font-bold tracking-tight">{TRIAL_DAYS} días</p>
-            <p className="mt-2 text-sm text-muted">
-              Acceso completo al crear el negocio. Al terminar, el local se bloquea hasta suscribirte.
-            </p>
+            <h3 className="text-xl font-bold tracking-tight">{t('landing.trialTitle')}</h3>
+            <p className="mt-1 text-3xl font-bold tracking-tight">{t('landing.trialDays', { n: TRIAL_DAYS })}</p>
+            <p className="mt-2 text-sm text-muted">{t('landing.trialBody')}</p>
             <ul className="mt-6 flex-1 space-y-2.5 text-sm text-ink">
-              <li>Caja, productos, ventas y turnos</li>
-              <li>Inventario, auditoría y exportes</li>
-              <li>Usuarios ilimitados</li>
-              <li>Sin tarjeta para empezar</li>
+              <li>{t('landing.trialBullet1')}</li>
+              <li>{t('landing.trialBullet2')}</li>
+              <li>{t('landing.trialBullet3')}</li>
+              <li>{t('landing.trialBullet4')}</li>
             </ul>
             <button type="button" className={btnGhost('mt-8 w-full')} onClick={() => onEnter({ create: true })}>
-              Empezar prueba de {TRIAL_DAYS} días
+              {t('landing.startTrial', { n: TRIAL_DAYS })}
             </button>
           </article>
 
           <article className="landing-reveal landing-plan-pro relative flex flex-col overflow-hidden rounded-2xl border border-brand bg-brand p-6 text-cream shadow-panel sm:p-8">
-            <p className="text-sm font-semibold tracking-wide text-cream/80 uppercase">Suscripción</p>
+            <p className="text-sm font-semibold tracking-wide text-cream/80 uppercase">{t('landing.subLabel')}</p>
             <h3 className="mt-1 text-xl font-bold tracking-tight">Pro</h3>
             <p className="mt-1 text-3xl font-bold tracking-tight">{price}</p>
-            <p className="mt-2 text-sm text-cream/80">
-              Activá antes o al terminar la prueba. Mercado Pago · cancelás cuando quieras.
-            </p>
+            <p className="mt-2 text-sm text-cream/80">{t('landing.proBody')}</p>
             <ul className="mt-6 flex-1 space-y-2.5 text-sm text-cream">
-              <li>Todo lo de la prueba, sin fecha de corte</li>
-              <li>Usuarios ilimitados</li>
-              <li>Inventario físico</li>
-              <li>Auditoría de acciones</li>
-              <li>Exportes CSV, Excel y PDF</li>
+              <li>{t('landing.proBullet1')}</li>
+              <li>{t('landing.proBullet2')}</li>
+              <li>{t('landing.proBullet3')}</li>
+              <li>{t('landing.proBullet4')}</li>
+              <li>{t('landing.proBullet5')}</li>
             </ul>
             <button
               type="button"
               className="mt-8 inline-flex w-full items-center justify-center rounded-xl bg-cream px-3.5 py-2.5 font-bold text-brand-dark transition-colors hover:bg-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cream"
               onClick={() => onEnter({ create: true })}
             >
-              Empezar y luego pasar a Pro
+              {t('landing.startThenPro')}
             </button>
           </article>
         </div>
@@ -176,11 +161,10 @@ export function LandingPage({ onEnter }: LandingPageProps) {
         <div className="landing-cta-bg absolute inset-0" aria-hidden="true" />
         <div className="relative mx-auto flex max-w-6xl flex-col items-start gap-5 px-5 py-16 sm:px-8 sm:py-20">
           <p className="font-display text-3xl font-bold tracking-tight text-cream sm:text-5xl">
-            Tu próxima venta, más simple.
+            {t('landing.ctaTitle')}
           </p>
           <p className="max-w-lg text-cream/80 sm:text-lg">
-            Unite a {BRAND_FAMILY_MARK}: {APP_NAME} con {TRIAL_DAYS} días de prueba Pro. NivaTurnos
-            viene después para el resto del local.
+            {t('landing.ctaBody', { brand: BRAND_FAMILY_MARK, app: APP_NAME, n: TRIAL_DAYS })}
           </p>
           <div className="flex flex-wrap gap-3">
             <button
@@ -188,14 +172,14 @@ export function LandingPage({ onEnter }: LandingPageProps) {
               className="inline-flex items-center justify-center rounded-xl bg-cream px-5 py-3 font-bold text-brand-dark transition-colors hover:bg-white"
               onClick={() => onEnter({ create: true })}
             >
-              Probar {TRIAL_DAYS} días gratis
+              {t('landing.tryDaysFree', { n: TRIAL_DAYS })}
             </button>
             <button
               type="button"
               className={btnGhost('border-white/30 bg-transparent px-5 py-3 text-cream hover:border-cream')}
               onClick={() => onEnter()}
             >
-              Ya tengo cuenta
+              {t('landing.haveAccount')}
             </button>
           </div>
         </div>
@@ -205,10 +189,10 @@ export function LandingPage({ onEnter }: LandingPageProps) {
         <div className="mx-auto flex max-w-6xl flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
           <p className="font-display text-base font-bold text-ink">{APP_NAME}</p>
           <p>
-            {BRAND_FAMILY_MARK} · {APP_TAGLINE}
+            {BRAND_FAMILY_MARK} · {t('brand.appTagline')}
           </p>
           <button type="button" className="text-left text-brand hover:underline sm:text-right" onClick={() => goToPublicRoute('app')}>
-            Entrar al sistema
+            {t('landing.enterSystem')}
           </button>
         </div>
       </footer>
@@ -217,6 +201,7 @@ export function LandingPage({ onEnter }: LandingPageProps) {
 }
 
 function PosHeroVisual() {
+  const t = useT()
   return (
     <div className="landing-pos relative w-full min-w-0" aria-hidden="true">
       <div className="landing-pos-frame relative mx-auto w-full max-w-xl lg:max-w-none">
@@ -225,7 +210,7 @@ function PosHeroVisual() {
           <div className="flex items-center justify-between border-b border-white/10 px-4 py-3">
             <span className="font-display text-sm font-bold text-cream">{APP_NAME}</span>
             <span className="rounded-full bg-brand/40 px-2.5 py-0.5 text-[11px] font-semibold text-cream">
-              Caja abierta
+              {t('landing.openRegister')}
             </span>
           </div>
           <div className="grid grid-cols-[1.1fr_0.9fr] gap-3 p-3 sm:p-4">
@@ -244,7 +229,7 @@ function PosHeroVisual() {
               ))}
             </div>
             <div className="flex flex-col rounded-xl border border-white/10 bg-paper/95 p-3 text-ink">
-              <p className="text-xs font-semibold tracking-wide text-muted uppercase">Ticket</p>
+              <p className="text-xs font-semibold tracking-wide text-muted uppercase">{t('landing.ticket')}</p>
               <ul className="mt-3 flex-1 space-y-2 text-sm">
                 <li className="flex justify-between gap-2">
                   <span>Café × 2</span>
@@ -255,17 +240,17 @@ function PosHeroVisual() {
                   <span>$1.150</span>
                 </li>
                 <li className="flex justify-between gap-2 text-muted">
-                  <span>Desc. 10%</span>
+                  <span>{t('common.discount')} 10%</span>
                   <span>−$345</span>
                 </li>
               </ul>
               <div className="border-t border-line pt-3">
                 <div className="flex items-end justify-between">
-                  <span className="text-sm text-muted">Total</span>
+                  <span className="text-sm text-muted">{t('common.total')}</span>
                   <strong className="font-display text-2xl tracking-tight text-brand">$3.105</strong>
                 </div>
                 <div className="mt-3 h-10 rounded-xl bg-brand text-center text-sm font-bold leading-10 text-white">
-                  Cobrar
+                  {t('landing.charge')}
                 </div>
               </div>
             </div>

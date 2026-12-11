@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { useAuth } from '../auth-context'
+import { useI18n, useT } from '../i18n-context'
 import {
   isValidBusinessCode,
   isValidPin,
   loadRememberedBusinessCode,
   normalizeBusinessCodeInput,
   normalizePin,
-  PASSWORD_HINT,
   rememberBusinessCode,
   roleLabel,
   type BusinessInfo,
@@ -14,9 +14,10 @@ import {
 } from '../lib/auth'
 import { listStaffForLogin, requestStaffPinReset, resolveBusiness } from '../lib/auth-api'
 import { wantsCreateBusiness } from '../lib/app-route'
-import { APP_NAME, APP_TAGLINE } from '../lib/brand'
+import { APP_NAME } from '../lib/brand'
 import { btnGhost, btnPrimary, chip, fieldInput, fieldLabel, panel } from '../lib/ui'
 import { CreateBusinessScreen } from './CreateBusinessScreen'
+import { LanguageSelect } from './LanguageSelect'
 import { PoweredByNiva } from './PoweredByNiva'
 
 type Step = 'code' | 'staff' | 'create'
@@ -27,6 +28,8 @@ type LoginScreenProps = {
 
 export function LoginScreen({ onBackToLanding }: LoginScreenProps) {
   const { login, busy, error: authError } = useAuth()
+  const t = useT()
+  const { lang } = useI18n()
   const [step, setStep] = useState<Step>(() => (wantsCreateBusiness() ? 'create' : 'code'))
   const [codeInput, setCodeInput] = useState(() => loadRememberedBusinessCode())
   const [business, setBusiness] = useState<BusinessInfo | null>(null)
@@ -70,7 +73,7 @@ export function LoginScreen({ onBackToLanding }: LoginScreenProps) {
     if (busy || loadingList) return
     const code = normalizeBusinessCodeInput(codeInput)
     if (!isValidBusinessCode(code)) {
-      setError('El código tiene que tener entre 3 y 16 letras o números')
+      setError(t('login.invalidCode'))
       return
     }
     setError(null)
@@ -79,7 +82,7 @@ export function LoginScreen({ onBackToLanding }: LoginScreenProps) {
     try {
       const resolved = await resolveBusiness(code)
       if (!resolved) {
-        setError('No encontramos un negocio con ese código')
+        setError(t('login.notFound'))
         setLoadingList(false)
         return
       }
@@ -91,10 +94,10 @@ export function LoginScreen({ onBackToLanding }: LoginScreenProps) {
       setPin('')
       setStep('staff')
       if (list.length === 0) {
-        setError('Este negocio no tiene usuarios activos')
+        setError(t('login.noUsers'))
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'No se pudo validar el código')
+      setError(err instanceof Error ? err.message : t('login.codeFailed'))
     } finally {
       setLoadingList(false)
     }
@@ -107,9 +110,9 @@ export function LoginScreen({ onBackToLanding }: LoginScreenProps) {
     setResettingPin(true)
     try {
       const result = await requestStaffPinReset({ businessCode, staffId })
-      setInfo(`Te enviamos una contraseña nueva a ${result.sentTo}`)
+      setInfo(t('login.resetSent', { email: result.sentTo }))
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'No se pudo enviar la contraseña')
+      setError(err instanceof Error ? err.message : t('login.resetFailed'))
     } finally {
       setResettingPin(false)
     }
@@ -119,7 +122,7 @@ export function LoginScreen({ onBackToLanding }: LoginScreenProps) {
     if (busy || loadingList || resettingPin) return
     const code = normalizeBusinessCodeInput(codeInput)
     if (!isValidBusinessCode(code)) {
-      setError('Ingresá el código del negocio para recuperar la contraseña')
+      setError(t('login.needCodeForReset'))
       return
     }
     setError(null)
@@ -128,7 +131,7 @@ export function LoginScreen({ onBackToLanding }: LoginScreenProps) {
     try {
       const resolved = await resolveBusiness(code)
       if (!resolved) {
-        setError('No encontramos un negocio con ese código')
+        setError(t('login.notFound'))
         return
       }
       const list = await listStaffForLogin(resolved.code)
@@ -137,7 +140,7 @@ export function LoginScreen({ onBackToLanding }: LoginScreenProps) {
       setStaffList(list)
       const adminList = list.filter((item) => item.role === 'admin')
       if (adminList.length === 0) {
-        setError('Este negocio no tiene un administrador activo')
+        setError(t('login.noAdmin'))
         setStep('staff')
         return
       }
@@ -150,9 +153,9 @@ export function LoginScreen({ onBackToLanding }: LoginScreenProps) {
       }
       setSelectedId(adminList[0]?.id ?? null)
       setStep('staff')
-      setInfo('Elegí el administrador y tocá “Olvidé mi contraseña” para enviarte una nueva.')
+      setInfo(t('login.pickAdminReset'))
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'No se pudo recuperar la contraseña')
+      setError(err instanceof Error ? err.message : t('login.recoverFailed'))
     } finally {
       setLoadingList(false)
     }
@@ -162,26 +165,24 @@ export function LoginScreen({ onBackToLanding }: LoginScreenProps) {
     if (!business) return
     const target = selected?.role === 'admin' ? selected : admins[0]
     if (!target) {
-      setError('Elegí un administrador para recuperar la contraseña')
+      setError(t('login.pickAdmin'))
       return
     }
     if (selected?.id !== target.id) {
       setSelectedId(target.id)
     }
-    const confirmed = window.confirm(
-      'Te vamos a enviar una contraseña nueva al email del administrador. La actual deja de servir. ¿Continuar?',
-    )
+    const confirmed = window.confirm(t('login.resetConfirm'))
     if (!confirmed) return
     await sendPinReset(target.id, business.code)
   }
 
   const submitPin = async (nextPin = pinRefValue.current) => {
     if (!selected) {
-      setError('Elegí un usuario')
+      setError(t('login.pickUser'))
       return
     }
     if (!isValidPin(nextPin)) {
-      setError(PASSWORD_HINT)
+      setError(t('login.passwordHint'))
       return
     }
     setError(null)
@@ -190,7 +191,7 @@ export function LoginScreen({ onBackToLanding }: LoginScreenProps) {
       await login(selected.id, nextPin)
     } catch (err) {
       setPin('')
-      setError(err instanceof Error ? err.message : 'No se pudo iniciar sesión')
+      setError(err instanceof Error ? err.message : t('login.loginFailed'))
       window.requestAnimationFrame(() => pinRef.current?.focus())
     }
   }
@@ -222,17 +223,22 @@ export function LoginScreen({ onBackToLanding }: LoginScreenProps) {
                 className="mb-3 text-sm font-semibold text-brand hover:underline"
                 onClick={onBackToLanding}
               >
-                ← Volver
+                {t('login.back')}
               </button>
             )}
-            <p className="font-display text-3xl font-bold tracking-tight text-brand">{APP_NAME}</p>
-            <p className="mt-1 text-sm text-muted">{APP_TAGLINE}</p>
-            <h1 className="mt-5 text-2xl font-bold tracking-tight">Código del negocio</h1>
-            <p className="mt-1 text-sm text-muted">Ingresá el código de tu local para ver los usuarios.</p>
+            <div className="mb-3 flex items-start justify-between gap-3">
+              <div>
+                <p className="font-display text-3xl font-bold tracking-tight text-brand">{APP_NAME}</p>
+                <p className="mt-1 text-sm text-muted">{t('brand.appTagline')}</p>
+              </div>
+              <LanguageSelect className="shrink-0" />
+            </div>
+            <h1 className="mt-5 text-2xl font-bold tracking-tight">{t('login.businessCode')}</h1>
+            <p className="mt-1 text-sm text-muted">{t('login.businessCodeHelp')}</p>
           </div>
 
           <label className={fieldLabel()}>
-            Código
+            {t('login.code')}
             <input
               value={codeInput}
               onChange={(event) => setCodeInput(normalizeBusinessCodeInput(event.target.value))}
@@ -242,7 +248,7 @@ export function LoginScreen({ onBackToLanding }: LoginScreenProps) {
               spellCheck={false}
               maxLength={16}
               className={fieldInput('tracking-[0.18em] uppercase')}
-              aria-label="Código del negocio"
+              aria-label={t('login.businessCode')}
             />
           </label>
 
@@ -259,7 +265,7 @@ export function LoginScreen({ onBackToLanding }: LoginScreenProps) {
           )}
 
           <button type="submit" className={btnPrimary('min-h-12')} disabled={busy || loadingList || codeInput.length < 3}>
-            {loadingList ? 'Buscando…' : 'Continuar'}
+            {loadingList ? t('login.searching') : t('login.continue')}
           </button>
 
           <button
@@ -268,7 +274,7 @@ export function LoginScreen({ onBackToLanding }: LoginScreenProps) {
             disabled={busy || loadingList || resettingPin || codeInput.length < 3}
             onClick={() => void forgotPinFromCode()}
           >
-            {resettingPin ? 'Enviando…' : 'Olvidé mi contraseña'}
+            {resettingPin ? t('login.sending') : t('login.forgotPassword')}
           </button>
 
           <button
@@ -281,7 +287,7 @@ export function LoginScreen({ onBackToLanding }: LoginScreenProps) {
               setStep('create')
             }}
           >
-            Crear negocio nuevo
+            {t('login.createBusiness')}
           </button>
         </form>
       </div>
@@ -294,15 +300,15 @@ export function LoginScreen({ onBackToLanding }: LoginScreenProps) {
       <div className={panel('flex w-full max-w-[440px] flex-col gap-4 p-6')}>
         <div>
           <p className="text-xs font-bold tracking-[0.12em] text-muted uppercase">
-            {business?.code ?? 'Negocio'}
+            {business?.code ?? t('login.business')}
             {business?.name ? ` · ${business.name}` : ''}
           </p>
-          <h1 className="mt-1 text-2xl font-bold tracking-tight">Iniciar sesión</h1>
-          <p className="mt-1 text-sm text-muted">Elegí tu usuario e ingresá la contraseña.</p>
+          <h1 className="mt-1 text-2xl font-bold tracking-tight">{t('login.signIn')}</h1>
+          <p className="mt-1 text-sm text-muted">{t('login.chooseUserHelp')}</p>
         </div>
 
         {loadingList ? (
-          <p className="text-sm text-muted">Cargando usuarios…</p>
+          <p className="text-sm text-muted">{t('login.loadingUsers')}</p>
         ) : (
           <div className="flex flex-wrap gap-2">
             {staffList.map((item) => (
@@ -320,14 +326,14 @@ export function LoginScreen({ onBackToLanding }: LoginScreenProps) {
                 }}
               >
                 <span className="block">{item.name}</span>
-                <span className="mt-0.5 block text-[11px] opacity-70">{roleLabel(item.role)}</span>
+                <span className="mt-0.5 block text-[11px] opacity-70">{roleLabel(item.role, lang)}</span>
               </button>
             ))}
           </div>
         )}
 
         <label className={fieldLabel()}>
-          Contraseña
+          {t('login.password')}
           <input
             ref={pinRef}
             type="password"
@@ -343,7 +349,7 @@ export function LoginScreen({ onBackToLanding }: LoginScreenProps) {
               }
             }}
             className={fieldInput()}
-            aria-label="Contraseña"
+            aria-label={t('login.password')}
           />
         </label>
 
@@ -366,13 +372,13 @@ export function LoginScreen({ onBackToLanding }: LoginScreenProps) {
             disabled={busy || resettingPin}
             onClick={() => void forgotPinForSelected()}
           >
-            {resettingPin ? 'Enviando…' : 'Olvidé mi contraseña'}
+            {resettingPin ? t('login.sending') : t('login.forgotPassword')}
           </button>
         )}
 
         <div className="flex gap-2">
           <button type="button" className={btnGhost('flex-1')} disabled={busy} onClick={goBackToCode}>
-            Cambiar código
+            {t('login.changeCode')}
           </button>
           <button
             type="button"
@@ -380,7 +386,7 @@ export function LoginScreen({ onBackToLanding }: LoginScreenProps) {
             disabled={busy || loadingList || !selected || !isValidPin(pin)}
             onClick={() => void submitPin()}
           >
-            {busy ? 'Entrando…' : 'Entrar'}
+            {busy ? t('login.entering') : t('common.enter')}
           </button>
         </div>
       </div>

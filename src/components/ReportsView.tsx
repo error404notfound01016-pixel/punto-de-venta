@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { useT } from '../i18n-context'
 import { DateRangeBar } from './DateRangeBar'
 import { ExportFormatButton } from './ExportFormatButton'
 import {
@@ -20,6 +21,7 @@ import { useStore } from '../store-context'
 import { useEntitlements } from '../use-entitlements'
 
 export function ReportsView() {
+  const t = useT()
   const { sales, products } = useStore()
   const { settings } = useSettings()
   const { current, isOpen } = useShift()
@@ -42,11 +44,11 @@ export function ReportsView() {
       setShifts(rows)
       setSelectedShiftId((currentId) => currentId || rows[0]?.id || '')
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'No se pudieron cargar los turnos')
+      setError(err instanceof Error ? err.message : t('reports.loadShiftsFailed'))
     } finally {
       setLoadingShifts(false)
     }
-  }, [settings.cashShiftsEnabled])
+  }, [settings.cashShiftsEnabled, t])
 
   useEffect(() => {
     void loadShifts()
@@ -69,7 +71,7 @@ export function ReportsView() {
       setNotice(count === 0 ? emptyMessage : okMessage(count))
     } catch (err) {
       setNotice(null)
-      setError(err instanceof Error ? err.message : 'No se pudo exportar')
+      setError(err instanceof Error ? err.message : t('reports.exportFailed'))
     }
   }
 
@@ -81,10 +83,8 @@ export function ReportsView() {
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-auto">
       <div>
-        <h1 className="text-xl font-bold tracking-tight">Exportar reportes</h1>
-        <p className="max-w-[54ch] text-sm text-muted">
-          Elegí el período y el formato al descargar: CSV, Excel o PDF.
-        </p>
+        <h1 className="text-xl font-bold tracking-tight">{t('reports.exportTitle')}</h1>
+        <p className="max-w-[54ch] text-sm text-muted">{t('reports.exportHelp')}</p>
       </div>
 
       <DateRangeBar
@@ -96,7 +96,7 @@ export function ReportsView() {
 
       {!canExport && (
         <p className="rounded-[10px] bg-amber-soft px-2.5 py-2 text-sm text-amber" role="status">
-          {entitlements.upgradeMessage('export')} Revisá Configuración → Plan.
+          {entitlements.upgradeMessage('export')} {t('billing.checkPlan')}
         </p>
       )}
 
@@ -113,50 +113,57 @@ export function ReportsView() {
 
       <section className="grid grid-cols-1 gap-3 lg:grid-cols-2">
         <ExportCard
-          title="Tickets"
-          description="Un renglón por venta del período: total, pago, descuento y estado de sync."
+          title={t('reports.ticketsCard')}
+          description={t('reports.ticketsDesc')}
+          downloadLabel={t('common.download')}
           onExport={(format) =>
             runExport(
               (fmt) => exportDayTickets(sales, fmt, range),
               format,
-              'No hay tickets en este período.',
-              (count) => `Se exportaron ${count} ticket${count === 1 ? '' : 's'}.`,
+              t('reports.noTicketsInPeriod'),
+              (count) =>
+                t('reports.exportedTickets', { count, plural: count === 1 ? '' : 's' }),
             )
           }
         />
         <ExportCard
-          title="Ítems vendidos"
-          description="Detalle de productos vendidos en el período (ticket, cantidad y precios)."
+          title={t('reports.itemsCard')}
+          description={t('reports.itemsDesc')}
+          downloadLabel={t('common.download')}
           onExport={(format) =>
             runExport(
               (fmt) => exportDayItems(sales, fmt, range),
               format,
-              'No hay ítems en este período.',
-              (count) => `Se exportaron ${count} línea${count === 1 ? '' : 's'} de ítems.`,
+              t('reports.noItemsInPeriod'),
+              (count) =>
+                t('reports.exportedItemLines', { count, plural: count === 1 ? '' : 's' }),
             )
           }
         />
         <ExportCard
-          title="Resumen"
-          description="Totales, medios de pago, más vendidos y stock bajo en un solo archivo."
+          title={t('reports.summaryCard')}
+          description={t('reports.summaryDesc')}
+          downloadLabel={t('common.download')}
           onExport={(format) =>
             runExport(
               (fmt) => exportDaySummary(sales, products, fmt, range),
               format,
-              'Resumen exportado (sin movimientos en el período).',
-              () => 'Resumen exportado.',
+              t('reports.summaryExportedEmpty'),
+              () => t('reports.summaryExported'),
             )
           }
         />
         <ExportCard
-          title="Stock bajo"
-          description="Catálogo filtrado por umbral de stock bajo de cada producto."
+          title={t('reports.lowStockCard')}
+          description={t('reports.lowStockDesc')}
+          downloadLabel={t('common.download')}
           onExport={(format) =>
             runExport(
               (fmt) => exportLowStock(products, fmt),
               format,
-              'No hay productos en stock bajo.',
-              (count) => `Se exportaron ${count} producto${count === 1 ? '' : 's'} en stock bajo.`,
+              t('reports.noLowStockProducts'),
+              (count) =>
+                t('reports.exportedLowStock', { count, plural: count === 1 ? '' : 's' }),
             )
           }
         />
@@ -165,25 +172,23 @@ export function ReportsView() {
       {settings.cashShiftsEnabled && (
         <section className={panel('flex flex-col gap-3 p-4')}>
           <div>
-            <h2 className="font-bold tracking-tight">Turno / caja</h2>
-            <p className="text-sm text-muted">
-              Incluye totales del turno y el detalle de tickets asociados.
-            </p>
+            <h2 className="font-bold tracking-tight">{t('reports.shiftCard')}</h2>
+            <p className="text-sm text-muted">{t('reports.shiftHelp')}</p>
           </div>
 
           <div className="flex flex-wrap items-end gap-2">
             <label className="flex min-w-[220px] flex-1 flex-col gap-1.5 text-[13px] text-muted">
-              Turno
+              {t('shifts.title')}
               <select
                 value={selectedShiftId}
                 onChange={(event) => setSelectedShiftId(event.target.value)}
                 className="rounded-xl border border-line bg-white px-3 py-2.5 text-sm text-ink"
                 disabled={loadingShifts}
               >
-                {shifts.length === 0 && <option value="">Sin turnos</option>}
+                {shifts.length === 0 && <option value="">{t('reports.noShifts')}</option>}
                 {shifts.map((shift) => (
                   <option key={shift.id} value={shift.id}>
-                    {shift.status === 'open' ? 'Abierto' : 'Cerrado'} ·{' '}
+                    {shift.status === 'open' ? t('shifts.statusOpen') : t('shifts.statusClosed')} ·{' '}
                     {formatDateTime(shift.openedAt)}
                     {shift.closedAt ? ` → ${formatDateTime(shift.closedAt)}` : ''} ·{' '}
                     {formatMoney(shift.totals.salesTotal)}
@@ -197,18 +202,19 @@ export function ReportsView() {
               disabled={loadingShifts}
               onClick={() => void loadShifts()}
             >
-              Actualizar
+              {t('common.update')}
             </button>
             <ExportFormatButton
-              label="Descargar turno"
+              label={t('reports.downloadShift')}
               disabled={!selectedShift}
               onExport={(format) => {
                 if (!selectedShift) return
                 runExport(
                   (fmt) => exportShift(selectedShift, sales, fmt),
                   format,
-                  'Turno exportado (sin tickets vinculados en esta caja).',
-                  (count) => `Turno exportado con ${count} ticket${count === 1 ? '' : 's'}.`,
+                  t('reports.shiftExportedEmpty'),
+                  (count) =>
+                    t('reports.shiftExported', { count, plural: count === 1 ? '' : 's' }),
                 )
               }}
             />
@@ -222,10 +228,12 @@ export function ReportsView() {
 function ExportCard({
   title,
   description,
+  downloadLabel,
   onExport,
 }: {
   title: string
   description: string
+  downloadLabel: string
   onExport: (format: ExportFormat) => void
 }) {
   return (
@@ -234,7 +242,7 @@ function ExportCard({
         <h2 className="font-bold tracking-tight">{title}</h2>
         <p className="mt-1 text-sm text-muted">{description}</p>
       </div>
-      <ExportFormatButton label="Descargar" onExport={onExport} />
+      <ExportFormatButton label={downloadLabel} onExport={onExport} />
     </article>
   )
 }

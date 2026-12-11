@@ -89,7 +89,12 @@ export function normalizeEntitlements(raw: unknown): BusinessEntitlements {
   }
 }
 
-export function planStatusLabel(status: PlanStatus): string {
+export function planStatusLabel(status: PlanStatus, lang: 'es' | 'en' = 'es'): string {
+  if (lang === 'en') {
+    if (status === 'trial') return 'Pro trial'
+    if (status === 'pro') return 'Pro'
+    return 'Expired'
+  }
   if (status === 'trial') return 'Prueba Pro'
   if (status === 'pro') return 'Pro'
   return 'Vencido'
@@ -122,6 +127,9 @@ export function trialDaysLeft(trialEndsAt: string | null, now = new Date()): num
 export const SUBSCRIPTION_EXPIRED_SELL_MESSAGE =
   'Tu prueba o suscripción Pro venció. Suscribite para seguir cobrando.'
 
+export const SUBSCRIPTION_EXPIRED_SELL_MESSAGE_EN =
+  'Your Pro trial or subscription expired. Subscribe to keep charging.'
+
 /** Acceso operativo cortado: trial terminado o Pro vencido. */
 export function isSubscriptionExpired(
   status: PlanStatus,
@@ -150,10 +158,18 @@ export function subscriptionReminderMessage(daysLeft: number, kind: 'trial' | 's
 export function subscriptionEndsSummary(
   subscriptionEndsAt: string | null,
   formatDate: (iso: string) => string,
+  t?: (key: string, params?: Record<string, string | number>) => string,
 ): string | null {
   if (!subscriptionEndsAt) return null
   const days = calendarDaysUntil(subscriptionEndsAt)
   const dateLabel = formatDate(subscriptionEndsAt)
+  if (t) {
+    if (days == null) return t('entitlements.endsAt', { date: dateLabel })
+    if (days < 0) return t('entitlements.endedAt', { date: dateLabel })
+    if (days === 0) return t('entitlements.endsToday', { date: dateLabel })
+    if (days === 1) return t('entitlements.endsTomorrow', { date: dateLabel })
+    return t('entitlements.endsIn', { date: dateLabel, days })
+  }
   if (days == null) return `Vence el ${dateLabel}`
   if (days < 0) return `Venció el ${dateLabel}`
   if (days === 0) return `Vence hoy (${dateLabel})`

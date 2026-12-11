@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useAuth } from './auth-context'
+import { useT } from './i18n-context'
 import {
   checkoutSale,
   deleteProduct,
@@ -9,7 +10,7 @@ import {
   upsertProduct,
   voidSale as voidSaleRequest,
 } from './lib/api'
-import { isSubscriptionExpired, SUBSCRIPTION_EXPIRED_SELL_MESSAGE } from './lib/entitlements'
+import { isSubscriptionExpired } from './lib/entitlements'
 import { roundMoney } from './lib/format'
 import {
   applyOptimisticStock,
@@ -77,11 +78,13 @@ function syncCartState(
 
 export function StoreProvider({ children }: { children: ReactNode }) {
   const { business, entitlements } = useAuth()
+  const t = useT()
   const businessId = business?.id ?? null
   const subscriptionExpired = isSubscriptionExpired(
     entitlements?.status ?? 'expired',
     entitlements?.subscriptionEndsAt ?? null,
   )
+  const sellBlocked = t('billing.sellBlocked')
   const [status, setStatus] = useState<StoreStatus>(() => (isSupabaseConfigured ? 'loading' : 'missing-config'))
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
@@ -151,15 +154,15 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         setStatus('ready')
         return
       }
-      const message = err instanceof Error ? err.message : 'No se pudo conectar con Supabase'
+      const message = err instanceof Error ? err.message : t('cart.connectFailed')
       setError(message)
       setStatus('error')
     }
-  }, [])
+  }, [t])
 
   const syncPending = useCallback(async (): Promise<SyncPendingResult> => {
     if (syncingRef.current) {
-      return { synced: 0, failed: 0, error: 'Ya hay una sincronización en curso' }
+      return { synced: 0, failed: 0, error: t('cart.syncInProgress') }
     }
 
     const queue = [...pendingRef.current]
@@ -189,7 +192,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           synced += 1
         } catch (err) {
           failed += 1
-          lastError = err instanceof Error ? err.message : 'No se pudo sincronizar una venta'
+          lastError = err instanceof Error ? err.message : t('cart.syncSaleFailed')
           remaining.push({ ...entry, lastError })
           if (isNetworkError(err)) {
             remaining.push(...queue.slice(index + 1))
@@ -217,7 +220,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           else setIsOffline(false)
           if (!lastError) {
             lastError =
-              err instanceof Error ? err.message : 'No se pudo actualizar después de sincronizar'
+              err instanceof Error ? err.message : t('cart.syncRefreshFailed')
           }
         }
       }
@@ -229,7 +232,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       syncingRef.current = false
       setSyncingPending(false)
     }
-  }, [setQueue])
+  }, [setQueue, t])
 
   useEffect(() => {
     void refresh()
@@ -286,7 +289,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
   const value = useMemo<StoreValue>(() => {
     const withBusy = async <T,>(action: () => Promise<T>): Promise<T> => {
-      if (busyRef.current) throw new Error('Hay otra operación en curso')
+      if (busyRef.current) throw new Error(t('cart.busy'))
       busyRef.current = true
       setBusy(true)
       try {
@@ -303,12 +306,12 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       clientId?: string,
     ): CheckoutResult => {
       if (subscriptionExpired) {
-        return { ok: false, error: SUBSCRIPTION_EXPIRED_SELL_MESSAGE }
+        return { ok: false, error: sellBlocked }
       }
       if (input.adminPin) {
         return {
           ok: false,
-          error: 'Ese descuento necesita contraseña de admin: esperá a recuperar la conexión',
+          error: t('cart.discountNeedsPinOffline'),
         }
       }
 
@@ -317,6 +320,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         currentCart,
         input,
         clientId ?? input.clientId ?? createClientId(),
+        t,
       )
       if ('error' in built) return { ok: false, error: built.error }
 
@@ -336,13 +340,13 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     }
 
     const addToCart = (productId: string): CartResult => {
-      if (subscriptionExpired) return { ok: false, error: SUBSCRIPTION_EXPIRED_SELL_MESSAGE }
+      if (subscriptionExpired) return { ok: false, error: sellBlocked }
       const product = productsRef.current.find((item) => item.id === productId)
-      if (!product) return { ok: false, error: 'Ese producto no está en el catálogo' }
+      if (!product) return { ok: false, error: t('cart.notInCatalog') }
       const current = cartRef.current.find((line) => line.productId === productId)?.quantity ?? 0
-      if (product.stock <= 0) return { ok: false, error: `Sin stock de ${product.name}` }
+      if (product.stock <= 0) return { ok: false, error: t('cart.noStockOf', { name: product.name }) }
       if (current + 1 > product.stock) {
-        return { ok: false, error: `Solo hay ${product.stock} de ${product.name}` }
+        return { ok: false, error: t('cart.onlyNOf', { n: product.stock, name: product.name }) }
       }
       const quantity = current + 1
       const next =
@@ -356,24 +360,26 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
     const setQty = (productId: string, quantity: number): CartResult => {
       const product = productsRef.current.find((item) => item.id === productId)
-      if (!product) return { ok: false, error: 'Ese producto no está en el catálogo' }
+      if (!product) return { ok: false, error: t('cart.notInCatalog') }
       const requested = Math.floor(quantity)
       if (requested > 0 && subscriptionExpired) {
-        return { ok: false, error: SUBSCRIPTION_EXPIRED_SELL_MESSAGE }
+        return { ok: false, error: sellBlocked }
       }
       if (requested <= 0) {
         cartRef.current = cartRef.current.filter((line) => line.productId !== productId)
         setCart(cartRef.current)
         return { ok: true, name: product.name, quantity: 0 }
       }
-      if (product.stock <= 0) return { ok: false, error: `Sin stock de ${product.name}` }
+      if (product.stock <= 0) return { ok: false, error: t('cart.noStockOf', { name: product.name }) }
       const nextQty = Math.min(requested, product.stock)
       const exists = cartRef.current.some((line) => line.productId === productId)
       cartRef.current = exists
         ? cartRef.current.map((line) => (line.productId === productId ? { ...line, quantity: nextQty } : line))
         : [...cartRef.current, { productId, quantity: nextQty }]
       setCart(cartRef.current)
-      if (nextQty < requested) return { ok: false, error: `Solo hay ${product.stock} de ${product.name}` }
+      if (nextQty < requested) {
+        return { ok: false, error: t('cart.onlyNOf', { n: product.stock, name: product.name }) }
+      }
       return { ok: true, name: product.name, quantity: nextQty }
     }
 
@@ -398,7 +404,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         syncCartState(productsRef.current, cartRef.current, setCart, cartRef)
         return { ok: true, product }
       } catch (err) {
-        return { ok: false, error: err instanceof Error ? err.message : 'No se pudo guardar el producto' }
+        return { ok: false, error: err instanceof Error ? err.message : t('cart.saveProductFailed') }
       }
     }
 
@@ -411,13 +417,13 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         syncCartState(productsRef.current, cartRef.current, setCart, cartRef)
         return null
       } catch (err) {
-        return err instanceof Error ? err.message : 'No se pudo eliminar el producto'
+        return err instanceof Error ? err.message : t('cart.deleteProductFailed')
       }
     }
 
     const restoreExamples = async (): Promise<string | null> => {
       try {
-        if (!businessId) throw new Error('Tenés que iniciar sesión')
+        if (!businessId) throw new Error(t('cart.needLogin'))
         const nextProducts = await withBusy(() => restoreExampleProducts(businessId))
         productsRef.current = nextProducts
         setProducts(nextProducts)
@@ -425,14 +431,14 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         syncCartState(nextProducts, cartRef.current, setCart, cartRef)
         return null
       } catch (err) {
-        return err instanceof Error ? err.message : 'No se pudieron restaurar los productos'
+        return err instanceof Error ? err.message : t('cart.restoreFailed')
       }
     }
 
     const checkout = async (input: CheckoutInput): Promise<CheckoutResult> => {
-      if (subscriptionExpired) return { ok: false, error: SUBSCRIPTION_EXPIRED_SELL_MESSAGE }
+      if (subscriptionExpired) return { ok: false, error: sellBlocked }
       const currentCart = cartRef.current
-      if (currentCart.length === 0) return { ok: false, error: 'El ticket está vacío' }
+      if (currentCart.length === 0) return { ok: false, error: t('cart.emptyTicket') }
 
       const clientId = input.clientId ?? createClientId()
       const checkoutInput: CheckoutInput = { ...input, clientId }
@@ -464,14 +470,14 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           // Misma clientId: si el servidor ya cobró, el reintento no duplica.
           return enqueueOffline(currentCart, checkoutInput, clientId)
         }
-        return { ok: false, error: err instanceof Error ? err.message : 'No se pudo cobrar el ticket' }
+        return { ok: false, error: err instanceof Error ? err.message : t('cart.chargeFailed') }
       }
     }
 
     const voidSaleById = async (saleId: string, reason: string): Promise<string | null> => {
       const pending = pendingRef.current.find((item) => item.clientId === saleId)
       if (pending) {
-        return 'Ese ticket todavía no se sincronizó. Esperá la conexión o descartalo desde la cola.'
+        return t('cart.voidPendingSync')
       }
       try {
         await withBusy(() => voidSaleRequest(saleId, reason))
@@ -484,7 +490,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         syncCartState(nextProducts, cartRef.current, setCart, cartRef)
         return null
       } catch (err) {
-        return err instanceof Error ? err.message : 'No se pudo anular el ticket'
+        return err instanceof Error ? err.message : t('cart.voidFailed')
       }
     }
 
@@ -505,7 +511,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       } catch (err) {
         return {
           ok: false as const,
-          error: err instanceof Error ? err.message : 'No se pudo ajustar el stock',
+          error: err instanceof Error ? err.message : t('cart.adjustStockFailed'),
         }
       }
     }
@@ -552,6 +558,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     setQueue,
     businessId,
     subscriptionExpired,
+    sellBlocked,
+    t,
   ])
 
   return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>

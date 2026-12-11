@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { useT } from '../i18n-context'
 import { CloseShiftDialog, ShiftSummary } from './CloseShiftDialog'
 import { OpenShiftDialog } from './OpenShiftDialog'
 import { formatDateTime, formatMoney } from '../lib/format'
@@ -9,6 +10,7 @@ import { useShift } from '../shift-context'
 import { cn } from '../lib/cn'
 
 export function ShiftsView() {
+  const t = useT()
   const { current, isOpen, busy, refresh, status, error: shiftError } = useShift()
   const [rows, setRows] = useState<CashShift[]>([])
   const [loading, setLoading] = useState(true)
@@ -24,11 +26,11 @@ export function ShiftsView() {
       await refresh()
       setRows(await listShifts(40))
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'No se pudieron cargar los cierres')
+      setError(err instanceof Error ? err.message : t('shifts.loadFailed'))
     } finally {
       setLoading(false)
     }
-  }, [refresh])
+  }, [refresh, t])
 
   useEffect(() => {
     void load()
@@ -38,22 +40,20 @@ export function ShiftsView() {
     <div className="flex min-h-0 flex-1 flex-col gap-3">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="text-xl font-bold tracking-tight">Caja / turnos</h1>
-          <p className="max-w-[52ch] text-sm text-muted">
-            Abrí el turno con el efectivo inicial, cobrá, y al cerrar contá el cajón.
-          </p>
+          <h1 className="text-xl font-bold tracking-tight">{t('shifts.title')}</h1>
+          <p className="max-w-[52ch] text-sm text-muted">{t('shifts.help')}</p>
         </div>
         <div className="flex flex-wrap gap-2">
           <button type="button" className={btnGhost()} disabled={loading || busy} onClick={() => void load()}>
-            Actualizar
+            {t('common.update')}
           </button>
           {isOpen ? (
             <button type="button" className={btnPrimary()} disabled={busy} onClick={() => setClosing(true)}>
-              Cerrar caja
+              {t('nav.closeShift')}
             </button>
           ) : (
             <button type="button" className={btnPrimary()} disabled={busy} onClick={() => setOpening(true)}>
-              Abrir caja
+              {t('nav.openShift')}
             </button>
           )}
         </div>
@@ -61,14 +61,14 @@ export function ShiftsView() {
 
       <div className={panel('p-4')}>
         {status === 'loading' || loading ? (
-          <p className="text-sm text-muted">Cargando turno…</p>
+          <p className="text-sm text-muted">{t('shifts.loading')}</p>
         ) : isOpen && current ? (
           <div>
-            <p className="text-sm font-semibold text-brand-dark">Caja abierta</p>
+            <p className="text-sm font-semibold text-brand-dark">{t('shifts.open')}</p>
             <ShiftSummary shift={current} className="mt-3" />
           </div>
         ) : (
-          <p className="text-sm text-muted">No hay caja abierta. Abrila para poder cobrar ventas.</p>
+          <p className="text-sm text-muted">{t('shifts.noOpen')}</p>
         )}
       </div>
 
@@ -79,9 +79,9 @@ export function ShiftsView() {
       )}
 
       <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-auto">
-        <h2 className="text-sm font-semibold text-muted">Historial</h2>
+        <h2 className="text-sm font-semibold text-muted">{t('shifts.history')}</h2>
         {rows.length === 0 ? (
-          <p className="px-1 text-sm text-muted">Todavía no hay turnos cerrados ni abiertos en el historial.</p>
+          <p className="px-1 text-sm text-muted">{t('shifts.historyEmpty')}</p>
         ) : (
           <ul className="flex flex-col gap-2">
             {rows.map((shift) => {
@@ -98,7 +98,8 @@ export function ShiftsView() {
                   >
                     <span className="flex flex-wrap items-center justify-between gap-2">
                       <strong>
-                        {shift.status === 'open' ? 'Abierto' : 'Cerrado'} · {formatDateTime(shift.openedAt)}
+                        {shift.status === 'open' ? t('shifts.statusOpen') : t('shifts.statusClosed')} ·{' '}
+                        {formatDateTime(shift.openedAt)}
                       </strong>
                       <span className="text-sm font-bold tabular-nums">
                         {formatMoney(shift.totals.salesTotal)}
@@ -107,9 +108,9 @@ export function ShiftsView() {
                     <span className="text-xs text-muted">
                       {shift.openedBy.name}
                       {shift.status === 'closed' && shift.cashDifference != null
-                        ? ` · diferencia ${
+                        ? ` · ${
                             shift.cashDifference === 0
-                              ? 'cuadró'
+                              ? t('shifts.balanced')
                               : `${shift.cashDifference > 0 ? '+' : ''}${formatMoney(shift.cashDifference)}`
                           }`
                         : ''}

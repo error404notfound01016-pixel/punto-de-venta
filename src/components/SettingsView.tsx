@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react'
 import { useAuth } from '../auth-context'
-import { DEFAULT_BUSINESS_NAME, DEFAULT_BUSINESS_TAGLINE } from '../lib/brand'
 import { cn } from '../lib/cn'
+import { useI18n, useT } from '../i18n-context'
+import { LanguageSelect } from './LanguageSelect'
 import { getBusinessRecoveryEmail, updateBusinessRecoveryEmail } from '../lib/auth-api'
 import { isValidEmail, normalizeEmailInput } from '../lib/auth'
 import {
@@ -16,10 +17,13 @@ import { subscriptionEndsSummary } from '../lib/entitlements'
 import { formatDate } from '../lib/format'
 import {
   CASHIER_PERMISSION_FIELDS,
+  DEFAULT_RECEIPT_FOOTER,
+  localizeReceiptFooter,
   normalizeCategoryName,
   type CashierPermissions,
   type PosSettings,
 } from '../lib/settings'
+import { TIMEZONE_OPTIONS, timeZoneLabel } from '../lib/timezone'
 import {
   applyTheme,
   deriveBrandVariants,
@@ -35,7 +39,7 @@ import {
 import { btnGhost, btnPrimary, chip, fieldInput, fieldLabel, panel } from '../lib/ui'
 import { useSettings } from '../settings-context'
 import { useEntitlements } from '../use-entitlements'
-import { PAYMENT_METHODS, type PaymentMethod } from '../types'
+import { getPaymentLabel, PAYMENT_METHODS, type PaymentMethod } from '../types'
 import { StaffUsersPanel } from './StaffUsersPanel'
 
 type SettingsSection =
@@ -48,29 +52,32 @@ type SettingsSection =
   | 'permisos'
   | 'usuarios'
 
-const SECTIONS: { id: SettingsSection; label: string; description: string; adminOnly?: boolean }[] = [
-  { id: 'general', label: 'General', description: 'Nombre y datos del negocio' },
-  { id: 'plan', label: 'Plan', description: 'Prueba y Pro', adminOnly: true },
-  { id: 'caja', label: 'Caja', description: 'Comportamiento del mostrador' },
-  { id: 'pagos', label: 'Pagos', description: 'Medios de cobro habilitados' },
-  { id: 'productos', label: 'Productos', description: 'Catálogo y stock' },
-  { id: 'estilos', label: 'Estilos', description: 'Apariencia del sistema' },
-  {
-    id: 'permisos',
-    label: 'Permisos cajero',
-    description: 'Qué puede ver y hacer el rol cajero',
-    adminOnly: true,
-  },
-  { id: 'usuarios', label: 'Usuarios', description: 'Contraseñas y roles del personal', adminOnly: true },
+const SECTION_META: { id: SettingsSection; key: string; adminOnly?: boolean }[] = [
+  { id: 'general', key: 'general' },
+  { id: 'plan', key: 'plan', adminOnly: true },
+  { id: 'caja', key: 'caja' },
+  { id: 'pagos', key: 'payments' },
+  { id: 'productos', key: 'products' },
+  { id: 'estilos', key: 'styles' },
+  { id: 'permisos', key: 'permissions', adminOnly: true },
+  { id: 'usuarios', key: 'users', adminOnly: true },
 ]
 
 export function SettingsView() {
   const { isAdmin, refresh: refreshAuth } = useAuth()
+  const t = useT()
+  const { lang } = useI18n()
   const entitlements = useEntitlements()
   const { settings, updateSettings, resetSettings, busy } = useSettings()
   const visibleSections = useMemo(
-    () => SECTIONS.filter((item) => isAdmin || !item.adminOnly),
-    [isAdmin],
+    () =>
+      SECTION_META.filter((item) => isAdmin || !item.adminOnly).map((item) => ({
+        id: item.id,
+        adminOnly: item.adminOnly,
+        label: t(`settings.${item.key}`),
+        description: t(`settings.${item.key}Help`),
+      })),
+    [isAdmin, t],
   )
   const [section, setSection] = useState<SettingsSection>('general')
   const [draft, setDraft] = useState<PosSettings>(settings)
@@ -97,11 +104,11 @@ export function SettingsView() {
       setBilling(await fetchBillingStatus())
     } catch (err) {
       setBilling(null)
-      setError(err instanceof Error ? err.message : 'No se pudo cargar el estado de facturación')
+      setError(err instanceof Error ? err.message : t('settings.loadBillingFailed'))
     } finally {
       setBillingLoading(false)
     }
-  }, [isAdmin])
+  }, [isAdmin, t])
 
   useEffect(() => {
     if (section !== 'plan' || !isAdmin) return
@@ -131,7 +138,7 @@ export function SettingsView() {
       })
       .catch((err: unknown) => {
         if (cancelled) return
-        setError(err instanceof Error ? err.message : 'No se pudo cargar el email de recuperación')
+        setError(err instanceof Error ? err.message : t('settings.loadEmailFailed'))
       })
       .finally(() => {
         if (!cancelled) setEmailLoading(false)
@@ -139,7 +146,7 @@ export function SettingsView() {
     return () => {
       cancelled = true
     }
-  }, [isAdmin])
+  }, [isAdmin, t])
 
   useEffect(() => {
     applyTheme(draft.theme)
@@ -188,7 +195,7 @@ export function SettingsView() {
   const addSuggestedCategory = () => {
     const name = normalizeCategoryName(categoryDraft)
     if (!name) {
-      setError('Escribí un nombre de categoría')
+      setError(t('settings.categoryNameRequired'))
       setSection('productos')
       return
     }
@@ -225,38 +232,38 @@ export function SettingsView() {
     if (busy || emailLoading) return
     if (section === 'usuarios') return
     if (!draft.businessName.trim()) {
-      setError('Ingresá el nombre del negocio')
+      setError(t('settings.businessNameRequired'))
       setSection('general')
       return
     }
     const normalizedEmail = normalizeEmailInput(recoveryEmail)
     if (isAdmin && normalizedEmail && !isValidEmail(normalizedEmail)) {
-      setError('Ingresá un email válido')
+      setError(t('settings.emailInvalid'))
       setSection('general')
       return
     }
     if (!Number.isInteger(draft.lowStockThreshold) || draft.lowStockThreshold < 0) {
-      setError('El stock bajo tiene que ser un entero de 0 para arriba')
+      setError(t('settings.lowStockInteger'))
       setSection('caja')
       return
     }
     if (draft.enabledPayments.length === 0) {
-      setError('Dejá al menos un medio de pago')
+      setError(t('settings.keepOnePayment'))
       setSection('pagos')
       return
     }
     if (!normalizeCategoryName(draft.defaultCategory)) {
-      setError('Ingresá la categoría por defecto')
+      setError(t('settings.defaultCategoryRequired'))
       setSection('productos')
       return
     }
     if (draft.suggestedCategories.length === 0) {
-      setError('Dejá al menos una categoría sugerida')
+      setError(t('settings.keepOneCategory'))
       setSection('productos')
       return
     }
     if (!Number.isInteger(draft.defaultStock) || draft.defaultStock < 0) {
-      setError('El stock inicial tiene que ser un entero de 0 para arriba')
+      setError(t('settings.defaultStockInteger'))
       setSection('productos')
       return
     }
@@ -265,7 +272,7 @@ export function SettingsView() {
       draft.maxDiscountPercent < 0 ||
       draft.maxDiscountPercent > 100
     ) {
-      setError('El descuento máximo tiene que estar entre 0 y 100')
+      setError(t('settings.maxDiscountRange'))
       setSection('caja')
       return
     }
@@ -274,7 +281,7 @@ export function SettingsView() {
       draft.requirePinAbovePercent < 0 ||
       draft.requirePinAbovePercent > 100
     ) {
-      setError('El umbral de contraseña admin tiene que estar entre 0 y 100')
+      setError(t('settings.adminPinThresholdRange'))
       setSection('caja')
       return
     }
@@ -294,7 +301,7 @@ export function SettingsView() {
         setSaved(true)
       } catch (err: unknown) {
         setSaved(false)
-        setError(err instanceof Error ? err.message : 'No se pudo guardar la configuración')
+        setError(err instanceof Error ? err.message : t('settings.saveFailed'))
       }
     })()
   }
@@ -318,14 +325,12 @@ export function SettingsView() {
     <form className="flex min-h-0 flex-1 flex-col gap-4" onSubmit={submit}>
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="text-xl font-bold tracking-tight">Configuración</h1>
-          <p className="max-w-[52ch] text-sm text-muted">
-            Ajustes del punto de venta.
-          </p>
+          <h1 className="text-xl font-bold tracking-tight">{t('settings.title')}</h1>
+          <p className="max-w-[52ch] text-sm text-muted">{t('settings.help')}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {saved && !dirty && !busy && (
-            <span className="text-sm font-semibold text-brand-dark">Guardado en la base</span>
+            <span className="text-sm font-semibold text-brand-dark">{t('settings.saved')}</span>
           )}
           {isAdmin && (
             <button
@@ -333,7 +338,7 @@ export function SettingsView() {
               className={btnGhost()}
               disabled={busy}
               onClick={() => {
-                const accepted = window.confirm('¿Volver a la configuración por defecto?')
+                const accepted = window.confirm(t('settings.resetConfirm'))
                 if (!accepted) return
                 void resetSettings()
                   .then((next) => {
@@ -342,16 +347,16 @@ export function SettingsView() {
                     setSaved(true)
                   })
                   .catch((err: unknown) => {
-                    setError(err instanceof Error ? err.message : 'No se pudo restablecer')
+                    setError(err instanceof Error ? err.message : t('settings.resetFailed'))
                   })
               }}
             >
-              Restablecer
+              {t('settings.reset')}
             </button>
           )}
           {section !== 'usuarios' && (
             <button type="submit" className={btnPrimary('min-h-11')} disabled={!dirty || busy}>
-              {busy ? 'Guardando…' : 'Guardar cambios'}
+              {busy ? t('common.saving') : t('settings.saveChanges')}
             </button>
           )}
         </div>
@@ -389,8 +394,29 @@ export function SettingsView() {
 
           {section === 'general' && (
             <SettingsBlock>
+              <div className={fieldLabel()}>
+                <LanguageSelect />
+                <span className="mt-1 block text-xs font-normal text-muted">{t('settings.languageHelp')}</span>
+              </div>
               <label className={fieldLabel()}>
-                Nombre del negocio
+                {t('settings.timezone')}
+                <select
+                  value={draft.timezone}
+                  onChange={(event) => patchDraft({ timezone: event.target.value })}
+                  className={fieldInput()}
+                >
+                  {TIMEZONE_OPTIONS.map((item) => (
+                    <option key={item.id} value={item.id}>
+                      {timeZoneLabel(item.id, lang)}
+                    </option>
+                  ))}
+                </select>
+                <span className="mt-1 block text-xs font-normal text-muted">
+                  {t('settings.timezoneHelp')}
+                </span>
+              </label>
+              <label className={fieldLabel()}>
+                {t('settings.businessName')}
                 <input
                   value={draft.businessName}
                   onChange={(event) => patchDraft({ businessName: event.target.value })}
@@ -399,27 +425,32 @@ export function SettingsView() {
                 />
               </label>
               <label className={fieldLabel()}>
-                Subtítulo
+                {t('settings.tagline')}
                 <input
                   value={draft.tagline}
                   onChange={(event) => patchDraft({ tagline: event.target.value })}
                   maxLength={80}
-                  placeholder={DEFAULT_BUSINESS_TAGLINE}
+                  placeholder={t('brand.defaultBusinessTagline')}
                   className={fieldInput()}
                 />
               </label>
               <label className={fieldLabel()}>
-                Pie del ticket
+                {t('settings.receiptFooter')}
                 <input
-                  value={draft.receiptFooter}
+                  value={
+                    draft.receiptFooter === DEFAULT_RECEIPT_FOOTER
+                      ? localizeReceiptFooter(draft.receiptFooter, t)
+                      : draft.receiptFooter
+                  }
                   onChange={(event) => patchDraft({ receiptFooter: event.target.value })}
                   maxLength={120}
+                  placeholder={t('receipt.defaultFooter')}
                   className={fieldInput()}
                 />
               </label>
               {isAdmin && (
                 <label className={fieldLabel()}>
-                  Email de recuperación
+                  {t('settings.recoveryEmail')}
                   <input
                     type="email"
                     value={recoveryEmail}
@@ -432,11 +463,11 @@ export function SettingsView() {
                     inputMode="email"
                     maxLength={160}
                     disabled={emailLoading}
-                    placeholder={emailLoading ? 'Cargando…' : 'para “Olvidé mi contraseña”'}
+                    placeholder={emailLoading ? t('common.loading') : t('createBusiness.emailHelp')}
                     className={fieldInput()}
                   />
                   <span className="mt-1 block text-xs font-normal text-muted">
-                    Opcional. Se usa para enviar una contraseña nueva al administrador.
+                    {t('createBusiness.emailHelp')}
                   </span>
                 </label>
               )}
@@ -446,63 +477,68 @@ export function SettingsView() {
           {section === 'plan' && isAdmin && (
             <SettingsBlock>
               <div className="rounded-2xl border border-line bg-card px-4 py-4">
-                <p className="text-xs font-bold tracking-[0.12em] text-muted uppercase">Plan actual</p>
+                <p className="text-xs font-bold tracking-[0.12em] text-muted uppercase">
+                  {t('settings.currentPlan')}
+                </p>
                 <p className="mt-1 text-2xl font-bold tracking-tight">{entitlements.statusLabel}</p>
                 {entitlements.isTrial && entitlements.trialDaysLeft != null && (
                   <p className="mt-1 text-sm text-muted">
                     {entitlements.trialDaysLeft === 0
-                      ? 'La prueba termina hoy.'
-                      : `Quedan ${entitlements.trialDaysLeft} día${entitlements.trialDaysLeft === 1 ? '' : 's'} de prueba.`}
+                      ? t('settings.trialEndsTodayShort')
+                      : entitlements.trialDaysLeft === 1
+                        ? t('settings.trialDaysLeftOne', { n: entitlements.trialDaysLeft })
+                        : t('settings.trialDaysLeftMany', { n: entitlements.trialDaysLeft })}
                   </p>
                 )}
                 {entitlements.isExpired && (
-                  <p className="mt-1 text-sm text-muted">
-                    Tu acceso venció. Suscribite a Pro para volver a cobrar y usar el local.
-                  </p>
+                  <p className="mt-1 text-sm text-muted">{t('billing.expiredAccess')}</p>
                 )}
                 {entitlements.isPro && (
                   <>
-                    <p className="mt-1 text-sm text-muted">Tenés acceso completo a todas las funciones.</p>
+                    <p className="mt-1 text-sm text-muted">{t('billing.fullAccess')}</p>
                     {entitlements.subscriptionEndsAt ? (
                       <p className="mt-2 text-sm font-medium text-ink">
-                        {subscriptionEndsSummary(entitlements.subscriptionEndsAt, formatDate)}
+                        {subscriptionEndsSummary(entitlements.subscriptionEndsAt, formatDate, t)}
                       </p>
                     ) : (
-                      <p className="mt-2 text-sm text-muted">Sin fecha de vencimiento cargada.</p>
+                      <p className="mt-2 text-sm text-muted">{t('billing.noEndDate')}</p>
                     )}
                   </>
                 )}
                 <p className="mt-3 text-sm text-muted">
-                  Mercado Pago:{' '}
+                  {t('settings.mercadoPago')}{' '}
                   <strong className="text-ink">
                     {billingLoading
-                      ? 'Cargando…'
+                      ? t('common.loading')
                       : subscriptionStatusLabel(
                           billing?.subscriptionStatus ?? entitlements.subscriptionStatus,
+                          lang,
                         )}
                   </strong>
                   {billing?.latest?.payerEmail ? ` · ${billing.latest.payerEmail}` : null}
                 </p>
-                <p className="mt-1 text-sm text-muted">Pro · {formatProPriceLabel()}</p>
+                <p className="mt-1 text-sm text-muted">
+                  {t('settings.proPrice', { price: formatProPriceLabel(t) })}
+                </p>
               </div>
 
               <div className="grid gap-3 sm:grid-cols-2">
                 <div className="rounded-2xl border border-line bg-white px-3.5 py-3">
-                  <strong className="text-sm">Prueba Pro</strong>
+                  <strong className="text-sm">{t('settings.trialPro')}</strong>
                   <ul className="mt-2 list-disc space-y-1 pl-4 text-xs text-muted">
-                    <li>14 días con acceso completo</li>
-                    <li>Caja, inventario, auditoría y exportes</li>
-                    <li>Usuarios ilimitados durante la prueba</li>
-                    <li>Al terminar, hay que suscribirse a Pro</li>
+                    <li>{t('settings.trialFeature1')}</li>
+                    <li>{t('settings.trialFeature2')}</li>
+                    <li>{t('settings.trialFeature3')}</li>
+                    <li>{t('settings.trialFeature4')}</li>
                   </ul>
                 </div>
                 <div className="rounded-2xl border border-brand/30 bg-brand-soft px-3.5 py-3">
                   <strong className="text-sm text-brand-dark">Pro</strong>
                   <ul className="mt-2 list-disc space-y-1 pl-4 text-xs text-brand-dark/80">
-                    <li>Todo el local sin límites de prueba</li>
-                    <li>Usuarios ilimitados</li>
-                    <li>Inventario físico y auditoría</li>
-                    <li>Exportes CSV / Excel / PDF</li>
+                    <li>{t('settings.proFeature1')}</li>
+                    <li>{t('settings.proFeature2')}</li>
+                    <li>{t('settings.proFeature3')}</li>
+                    <li>{t('settings.proFeature4')}</li>
                   </ul>
                 </div>
               </div>
@@ -537,13 +573,13 @@ export function SettingsView() {
                             return
                           }
                           if (result.alreadyActive) {
-                            setBillingInfo(result.message ?? 'Pro ya activo')
+                            setBillingInfo(result.message ?? t('settings.proAlreadyActive'))
                             await refreshBilling()
                             return
                           }
                           window.location.assign(result.checkoutUrl)
                         } catch (err) {
-                          setError(err instanceof Error ? err.message : 'No se pudo iniciar el pago')
+                          setError(err instanceof Error ? err.message : t('settings.checkoutFailed'))
                         } finally {
                           setBillingBusy(false)
                         }
@@ -551,10 +587,10 @@ export function SettingsView() {
                     }}
                   >
                     {billingBusy
-                      ? 'Redirigiendo…'
+                      ? t('billing.redirecting')
                       : entitlements.isPro
-                        ? 'Renovar con Mercado Pago'
-                        : 'Suscribirme con Mercado Pago'}
+                        ? t('billing.renewMp')
+                        : t('billing.subscribeMp')}
                   </button>
                 )}
 
@@ -575,7 +611,7 @@ export function SettingsView() {
                           setBillingInfo(null)
                         }}
                       >
-                        Cancelar suscripción
+                        {t('billing.cancelSub')}
                       </button>
                     ) : (
                       <>
@@ -591,10 +627,10 @@ export function SettingsView() {
                               try {
                                 const result = await cancelMercadoPagoSubscription()
                                 if (!result.ok) {
-                                  setError(result.error ?? 'No se pudo cancelar la suscripción')
+                                  setError(result.error ?? t('settings.cancelFailed'))
                                   return
                                 }
-                                setBillingInfo(result.message ?? 'Suscripción cancelada')
+                                setBillingInfo(result.message ?? t('settings.cancelledOk'))
                                 setConfirmCancel(false)
                                 await refreshBilling()
                                 await refreshAuth()
@@ -602,7 +638,7 @@ export function SettingsView() {
                                 setError(
                                   err instanceof Error
                                     ? err.message
-                                    : 'No se pudo cancelar la suscripción',
+                                    : t('settings.cancelFailed'),
                                 )
                               } finally {
                                 setBillingBusy(false)
@@ -610,7 +646,7 @@ export function SettingsView() {
                             })()
                           }}
                         >
-                          {billingBusy ? 'Cancelando…' : 'Sí, cancelar renovación'}
+                          {billingBusy ? t('settings.cancelling') : t('billing.confirmCancel')}
                         </button>
                         <button
                           type="button"
@@ -618,7 +654,7 @@ export function SettingsView() {
                           disabled={billingBusy}
                           onClick={() => setConfirmCancel(false)}
                         >
-                          No
+                          {t('common.no')}
                         </button>
                       </>
                     )}
@@ -631,31 +667,28 @@ export function SettingsView() {
                   disabled={billingLoading || billingBusy}
                   onClick={() => void refreshBilling()}
                 >
-                  Actualizar estado
+                  {t('settings.refreshStatus')}
                 </button>
               </div>
 
               {confirmCancel && (
                 <p className="text-sm text-muted">
-                  Se cortan los cobros automáticos. Seguis con Pro hasta{' '}
-                  {entitlements.subscriptionEndsAt
-                    ? formatDate(entitlements.subscriptionEndsAt)
-                    : 'el fin del período pagado'}
-                  .
+                  {t('settings.cancelConfirmHelp', {
+                    date: entitlements.subscriptionEndsAt
+                      ? formatDate(entitlements.subscriptionEndsAt)
+                      : t('settings.paidPeriodEnd'),
+                  })}
                 </p>
               )}
 
-              <p className="text-xs text-muted">
-                Necesitás un email de recuperación en General para facturar. La cancelación detiene la
-                renovación automática; el acceso Pro sigue hasta la fecha de vencimiento.
-              </p>
+              <p className="text-xs text-muted">{t('settings.billingNote')}</p>
             </SettingsBlock>
           )}
 
           {section === 'caja' && (
             <SettingsBlock>
               <label className={fieldLabel()}>
-                Stock bajo por defecto (nuevos productos)
+                {t('settings.lowStockDefault')}
                 <input
                   value={String(draft.lowStockThreshold)}
                   onChange={(event) => {
@@ -665,9 +698,7 @@ export function SettingsView() {
                   inputMode="numeric"
                   className={fieldInput()}
                 />
-                <span className="text-xs text-muted">
-                  Cada producto puede tener su propio umbral al editarlo.
-                </span>
+                <span className="text-xs text-muted">{t('settings.lowStockDefaultHelp')}</span>
               </label>
               <label className="flex items-center gap-3 rounded-xl border border-line bg-white px-3.5 py-3">
                 <input
@@ -676,10 +707,10 @@ export function SettingsView() {
                   onChange={(event) => patchDraft({ showScanHints: event.target.checked })}
                   className="size-4 accent-brand"
                 />
-                <span className="text-sm">Mostrar ayudas de códigos de ejemplo en la caja</span>
+                <span className="text-sm">{t('settings.showScanHints')}</span>
               </label>
               <label className={fieldLabel()}>
-                Duración del aviso al agregar (segundos)
+                {t('settings.scanToastDuration')}
                 <input
                   value={String(Math.round(draft.scanToastMs / 100) / 10)}
                   onChange={(event) => {
@@ -695,9 +726,7 @@ export function SettingsView() {
                   inputMode="decimal"
                   className={fieldInput()}
                 />
-                <span className="text-xs text-muted">
-                  Toast abajo a la izquierda al escanear o agregar (entre 0,5 y 15 s).
-                </span>
+                <span className="text-xs text-muted">{t('settings.scanToastHelp')}</span>
               </label>
               <label className="flex items-start gap-3 rounded-xl border border-line bg-white px-3.5 py-3">
                 <input
@@ -707,10 +736,8 @@ export function SettingsView() {
                   className="mt-0.5 size-4 accent-brand"
                 />
                 <span>
-                  <span className="block text-sm">Usar apertura y cierre de caja</span>
-                  <span className="mt-0.5 block text-xs text-muted">
-                    Si está activo, hay que abrir un turno para cobrar y se registra el efectivo del cajón.
-                  </span>
+                  <span className="block text-sm">{t('settings.cashShifts')}</span>
+                  <span className="mt-0.5 block text-xs text-muted">{t('settings.cashShiftsHelp')}</span>
                 </span>
               </label>
               <label className="flex items-start gap-3 rounded-xl border border-line bg-white px-3.5 py-3">
@@ -721,11 +748,8 @@ export function SettingsView() {
                   className="mt-0.5 size-4 accent-brand"
                 />
                 <span>
-                  <span className="block text-sm">Modo kiosco en la caja</span>
-                  <span className="mt-0.5 block text-xs text-muted">
-                    Pantalla completa, foco fijo en el scanner y atajos F2 (escanear), F4 (cobrar), F9
-                    (vaciar).
-                  </span>
+                  <span className="block text-sm">{t('settings.kioskMode')}</span>
+                  <span className="mt-0.5 block text-xs text-muted">{t('settings.kioskModeHelp')}</span>
                 </span>
               </label>
               <label className="flex items-start gap-3 rounded-xl border border-line bg-white px-3.5 py-3">
@@ -736,11 +760,8 @@ export function SettingsView() {
                   className="mt-0.5 size-4 accent-brand"
                 />
                 <span>
-                  <span className="block text-sm">Imprimir ticket al cobrar</span>
-                  <span className="mt-0.5 block text-xs text-muted">
-                    Abre el diálogo de impresión (formato térmico 80 mm). En el historial siempre podés
-                    reimprimir.
-                  </span>
+                  <span className="block text-sm">{t('settings.autoPrint')}</span>
+                  <span className="mt-0.5 block text-xs text-muted">{t('settings.autoPrintHelp')}</span>
                 </span>
               </label>
               <label className="flex items-start gap-3 rounded-xl border border-line bg-white px-3.5 py-3">
@@ -751,16 +772,14 @@ export function SettingsView() {
                   className="mt-0.5 size-4 accent-brand"
                 />
                 <span>
-                  <span className="block text-sm">Permitir descuentos al cobrar</span>
-                  <span className="mt-0.5 block text-xs text-muted">
-                    Porcentaje o monto en el ticket, con tope y contraseña de administrador si corresponde.
-                  </span>
+                  <span className="block text-sm">{t('settings.discounts')}</span>
+                  <span className="mt-0.5 block text-xs text-muted">{t('settings.discountsHelp')}</span>
                 </span>
               </label>
               {draft.discountsEnabled && (
                 <>
                   <label className={fieldLabel()}>
-                    Descuento máximo (%)
+                    {t('settings.maxDiscount')}
                     <input
                       value={String(draft.maxDiscountPercent)}
                       onChange={(event) => {
@@ -774,7 +793,7 @@ export function SettingsView() {
                     />
                   </label>
                   <label className={fieldLabel()}>
-                    Pedir contraseña admin arriba de (%)
+                    {t('settings.requirePinAbove')}
                     <input
                       value={String(draft.requirePinAbovePercent)}
                       onChange={(event) => {
@@ -786,10 +805,7 @@ export function SettingsView() {
                       inputMode="decimal"
                       className={fieldInput()}
                     />
-                    <span className="text-xs text-muted">
-                      El cajero puede descontar hasta este porcentaje sin contraseña. Si ya es admin,
-                      no la pide.
-                    </span>
+                    <span className="text-xs text-muted">{t('settings.requirePinAboveHelp')}</span>
                   </label>
                 </>
               )}
@@ -799,7 +815,7 @@ export function SettingsView() {
           {section === 'pagos' && (
             <SettingsBlock>
               <fieldset>
-                <legend className="mb-2 text-[13px] text-muted">Medios habilitados al cobrar</legend>
+                <legend className="mb-2 text-[13px] text-muted">{t('settings.enabledPayments')}</legend>
                 <div className="flex flex-wrap gap-2">
                   {PAYMENT_METHODS.map((method) => {
                     const active = draft.enabledPayments.includes(method.id)
@@ -811,7 +827,7 @@ export function SettingsView() {
                         className={chip(active)}
                         onClick={() => togglePayment(method.id)}
                       >
-                        {method.label}
+                        {getPaymentLabel(method.id, t)}
                       </button>
                     )
                   })}
@@ -823,7 +839,7 @@ export function SettingsView() {
           {section === 'productos' && (
             <SettingsBlock>
               <label className={fieldLabel()}>
-                Categoría por defecto
+                {t('settings.defaultCategory')}
                 <select
                   value={draft.defaultCategory}
                   onChange={(event) => patchDraft({ defaultCategory: event.target.value })}
@@ -838,7 +854,7 @@ export function SettingsView() {
               </label>
 
               <div className="flex flex-col gap-2">
-                <span className="text-[13px] text-muted">Categorías sugeridas al cargar un producto</span>
+                <span className="text-[13px] text-muted">{t('settings.suggestedCategories')}</span>
                 <div className="flex flex-wrap gap-2">
                   {draft.suggestedCategories.map((item) => {
                     const isDefault = item === draft.defaultCategory
@@ -847,7 +863,9 @@ export function SettingsView() {
                         key={item}
                         type="button"
                         className={chip(isDefault)}
-                        title={isDefault ? 'Categoría por defecto' : 'Quitar categoría'}
+                        title={
+                          isDefault ? t('settings.defaultCategory') : t('settings.removeCategory')
+                        }
                         onClick={() => {
                           if (isDefault) return
                           removeSuggestedCategory(item)
@@ -870,20 +888,18 @@ export function SettingsView() {
                       }
                     }}
                     maxLength={40}
-                    placeholder="Nueva categoría"
+                    placeholder={t('settings.newCategory')}
                     className={fieldInput('min-w-[160px] flex-1')}
                   />
                   <button type="button" className={btnGhost()} onClick={addSuggestedCategory}>
-                    Agregar
+                    {t('common.add')}
                   </button>
                 </div>
-                <p className="text-xs text-muted">
-                  Tocá una categoría para quitarla. La por defecto no se puede borrar.
-                </p>
+                <p className="text-xs text-muted">{t('settings.suggestedCategoriesHelp')}</p>
               </div>
 
               <label className={fieldLabel()}>
-                Stock inicial al crear un producto
+                {t('settings.defaultStock')}
                 <input
                   value={String(draft.defaultStock)}
                   onChange={(event) => {
@@ -902,17 +918,14 @@ export function SettingsView() {
                   onChange={(event) => patchDraft({ showRestoreExamples: event.target.checked })}
                   className="size-4 accent-brand"
                 />
-                <span className="text-sm">Mostrar “Restaurar productos de ejemplo” en el catálogo</span>
+                <span className="text-sm">{t('settings.showRestoreExamples')}</span>
               </label>
             </SettingsBlock>
           )}
 
           {section === 'permisos' && isAdmin && (
             <SettingsBlock>
-              <p className="text-sm text-muted">
-                El administrador siempre puede todo. Estos interruptores aplican solo al rol cajero de
-                este negocio.
-              </p>
+              <p className="text-sm text-muted">{t('settings.cashierPermissionsIntro')}</p>
               <ul className="flex flex-col gap-2">
                 {CASHIER_PERMISSION_FIELDS.map((field) => {
                   const enabled = draft.cashierPermissions[field.key]
@@ -926,8 +939,10 @@ export function SettingsView() {
                           onChange={(event) => patchPermission(field.key, event.target.checked)}
                         />
                         <span className="min-w-0">
-                          <strong className="block text-sm">{field.label}</strong>
-                          <span className="mt-0.5 block text-xs text-muted">{field.description}</span>
+                          <strong className="block text-sm">{t(`permissions.${field.key}`)}</strong>
+                          <span className="mt-0.5 block text-xs text-muted">
+                            {t(`permissions.${field.key}Help`)}
+                          </span>
                         </span>
                       </label>
                     </li>
@@ -942,7 +957,7 @@ export function SettingsView() {
           {section === 'estilos' && (
             <div className="flex max-w-2xl flex-col gap-5">
               <div className="flex flex-col gap-2">
-                <span className="text-[13px] text-muted">Paletas rápidas</span>
+                <span className="text-[13px] text-muted">{t('settings.quickPalettes')}</span>
                 <div className="flex flex-wrap gap-2">
                   {THEME_PRESETS.map((preset) => {
                     const active = themesEqual(draft.theme, preset.theme)
@@ -959,7 +974,7 @@ export function SettingsView() {
                           style={{ background: preset.theme.brand }}
                           aria-hidden="true"
                         />
-                        {preset.label}
+                        {t(`settings.themePreset.${preset.id}`)}
                       </button>
                     )
                   })}
@@ -967,27 +982,31 @@ export function SettingsView() {
               </div>
 
               <div className="rounded-2xl border border-line bg-paper p-4">
-                <p className="mb-3 text-[13px] text-muted">Vista previa</p>
+                <p className="mb-3 text-[13px] text-muted">{t('settings.preview')}</p>
                 <div className="flex flex-wrap items-center gap-2">
                   <button type="button" className={btnPrimary()}>
-                    Cobrar
+                    {t('pos.charge')}
                   </button>
                   <button type="button" className={btnGhost()}>
-                    Cancelar
+                    {t('common.cancel')}
                   </button>
                   <span className="rounded-full bg-brand-soft px-3 py-1.5 text-sm font-semibold text-brand-dark">
-                    Acento
+                    {t('settings.accent')}
                   </span>
                   <span className="rounded-full bg-amber-soft px-3 py-1.5 text-sm font-semibold text-amber">
-                    Stock bajo
+                    {t('settings.lowStockBadge')}
                   </span>
                   <span className="rounded-full bg-danger-soft px-3 py-1.5 text-sm font-semibold text-danger">
-                    Error
+                    {t('settings.errorBadge')}
                   </span>
                 </div>
                 <div className="mt-3 rounded-xl bg-ink px-3.5 py-2.5 text-cream">
-                  <strong className="block text-sm">{draft.businessName || DEFAULT_BUSINESS_NAME}</strong>
-                  <span className="text-xs text-cream/70">{draft.tagline || DEFAULT_BUSINESS_TAGLINE}</span>
+                  <strong className="block text-sm">
+                    {draft.businessName || t('brand.defaultBusinessName')}
+                  </strong>
+                  <span className="text-xs text-cream/70">
+                    {draft.tagline || t('brand.defaultBusinessTagline')}
+                  </span>
                 </div>
               </div>
 
@@ -995,8 +1014,8 @@ export function SettingsView() {
                 {THEME_FIELDS.map((field) => (
                   <ColorField
                     key={field.key}
-                    label={field.label}
-                    hint={field.hint}
+                    label={t(`settings.theme.${field.key}`)}
+                    hint={t(`settings.theme.${field.key}Hint`)}
                     value={draft.theme[field.key]}
                     onChange={(next) => patchThemeColor(field.key, next)}
                   />
@@ -1014,7 +1033,7 @@ export function SettingsView() {
                     })
                   }
                 >
-                  Calcular tonos del principal
+                  {t('settings.deriveBrand')}
                 </button>
                 <button
                   type="button"
@@ -1022,7 +1041,7 @@ export function SettingsView() {
                   disabled={themesEqual(draft.theme, DEFAULT_THEME)}
                   onClick={() => patchTheme({ ...DEFAULT_THEME })}
                 >
-                  Colores originales
+                  {t('settings.resetColors')}
                 </button>
               </div>
             </div>
@@ -1097,13 +1116,14 @@ export function SettingsGearButton({
   active?: boolean
   onClick: () => void
 }) {
+  const t = useT()
   return (
     <button
       type="button"
       onClick={onClick}
-      aria-label="Configuración"
+      aria-label={t('settings.title')}
       aria-current={active ? 'page' : undefined}
-      title="Configuración"
+      title={t('settings.title')}
       className={cn(
         'grid size-10 place-items-center rounded-xl transition-colors',
         'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand',

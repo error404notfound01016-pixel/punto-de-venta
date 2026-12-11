@@ -1,6 +1,7 @@
 import { useEffect, useId, useMemo, useRef, useState, type FormEvent } from 'react'
 import { Receipt } from './Receipt'
 import { useAuth } from '../auth-context'
+import { useT } from '../i18n-context'
 import { computeTicketDiscount, discountNeedsAdminPin, type DiscountMode } from '../lib/discount'
 import { cashSuggestions, formatMoney } from '../lib/format'
 import { normalizePin } from '../lib/auth'
@@ -12,10 +13,11 @@ import { useSettings } from '../settings-context'
 import { useShift } from '../shift-context'
 import { useStore } from '../store-context'
 import { useEntitlements } from '../use-entitlements'
-import { PAYMENT_METHODS, type PaymentMethod, type Sale } from '../types'
+import { getPaymentLabel, PAYMENT_METHODS, type PaymentMethod, type Sale } from '../types'
 
 export function ChargeDialog({ onClose }: { onClose: () => void }) {
   const titleId = useId()
+  const t = useT()
   const { lines, total: subtotal, checkout, busy } = useStore()
   const { settings } = useSettings()
   const { isAdmin } = useAuth()
@@ -68,7 +70,7 @@ export function ChargeDialog({ onClose }: { onClose: () => void }) {
 
   const confirm = async () => {
     if (subscriptionExpired) {
-      setError(sellBlockedMessage ?? 'Tu suscripción Pro venció. Renová para seguir cobrando.')
+      setError(sellBlockedMessage ?? t('billing.sellBlocked'))
       return
     }
     if (!cashReady || !pinReady || busy || overMax) return
@@ -111,11 +113,11 @@ export function ChargeDialog({ onClose }: { onClose: () => void }) {
         {sale ? (
           <>
             <h2 id={titleId} className="no-print text-xl font-bold tracking-tight">
-              {sale.syncStatus === 'pending' ? 'Venta guardada offline' : 'Venta cobrada'}
+              {sale.syncStatus === 'pending' ? t('charge.soldOffline') : t('charge.sold')}
             </h2>
             {sale.syncStatus === 'pending' && (
               <p className="no-print mt-1 text-sm text-amber">
-                Se sincroniza sola cuando vuelva la conexión. El número de ticket puede cambiar.
+                {t('charge.syncPendingHelp')}
               </p>
             )}
             <div className="mt-3">
@@ -123,17 +125,17 @@ export function ChargeDialog({ onClose }: { onClose: () => void }) {
             </div>
             <div className="no-print mt-4 flex items-center gap-2.5">
               <button type="button" className={btnGhost()} onClick={() => printReceipt()}>
-                {settings.autoPrintReceipt ? 'Reimprimir' : 'Imprimir'}
+                {settings.autoPrintReceipt ? t('charge.reprint') : t('charge.print')}
               </button>
               <button type="button" className={btnPrimary('min-h-12 flex-1')} onClick={onClose} autoFocus>
-                Nueva venta
+                {t('charge.newSale')}
               </button>
             </div>
           </>
         ) : (
           <form onSubmit={submit}>
             <h2 id={titleId} className="text-xl font-bold tracking-tight">
-              Cobrar
+              {t('charge.title')}
             </h2>
             <ul className="mt-3 flex max-h-45 flex-col gap-1.5 overflow-auto">
               {lines.map((line) => (
@@ -149,8 +151,8 @@ export function ChargeDialog({ onClose }: { onClose: () => void }) {
             {settings.discountsEnabled && (
               <div className="mt-3.5 flex flex-col gap-2.5 rounded-xl border border-line bg-paper px-3 py-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="text-[13px] font-semibold text-ink">Descuento</span>
-                  <div className="flex gap-1.5" role="group" aria-label="Tipo de descuento">
+                  <span className="text-[13px] font-semibold text-ink">{t('common.discount')}</span>
+                  <div className="flex gap-1.5" role="group" aria-label={t('charge.discountType')}>
                     <button
                       type="button"
                       aria-pressed={discountMode === 'percent'}
@@ -176,7 +178,7 @@ export function ChargeDialog({ onClose }: { onClose: () => void }) {
                   </div>
                 </div>
                 <label className="flex flex-col gap-1.5 text-[13px] text-muted">
-                  {discountMode === 'percent' ? 'Porcentaje' : 'Monto'}
+                  {discountMode === 'percent' ? t('charge.percent') : t('charge.amount')}
                   <input
                     value={discountRaw}
                     onChange={(event) => {
@@ -192,12 +194,14 @@ export function ChargeDialog({ onClose }: { onClose: () => void }) {
                   />
                 </label>
                 <p className="text-xs text-muted">
-                  Máximo {settings.maxDiscountPercent}%. Contraseña admin arriba de{' '}
-                  {settings.requirePinAbovePercent}%.
+                  {t('charge.discountLimits', {
+                    max: settings.maxDiscountPercent,
+                    pinAbove: settings.requirePinAbovePercent,
+                  })}
                 </p>
                 {discount.discountAmount > 0 && (
                   <p className="flex items-baseline justify-between text-sm">
-                    <span>Descuento aplicado</span>
+                    <span>{t('common.discount')}</span>
                     <strong className="tabular-nums">
                       −{formatMoney(discount.discountAmount)}
                       {discount.discountPercent > 0 ? ` (${discount.discountPercent}%)` : ''}
@@ -206,12 +210,12 @@ export function ChargeDialog({ onClose }: { onClose: () => void }) {
                 )}
                 {overMax && (
                   <p className="rounded-[10px] bg-danger-soft px-2.5 py-2 text-sm text-danger" role="alert">
-                    El descuento supera el máximo de {settings.maxDiscountPercent}%
+                    {t('charge.discountOverMax', { max: settings.maxDiscountPercent })}
                   </p>
                 )}
                 {needsPin && (
                   <label className="flex flex-col gap-1.5 text-[13px] text-muted">
-                    Contraseña de administrador
+                    {t('charge.adminPassword')}
                     <input
                       type="password"
                       value={adminPin}
@@ -227,14 +231,16 @@ export function ChargeDialog({ onClose }: { onClose: () => void }) {
             )}
 
             <p className="mt-3 flex items-baseline justify-between border-t border-line pt-2.5">
-              <span>{discount.discountAmount > 0 ? 'Total a cobrar' : 'Total'}</span>
+              <span>{discount.discountAmount > 0 ? t('charge.totalDue') : t('common.total')}</span>
               <strong className="text-[32px] tracking-tight tabular-nums">{formatMoney(payable)}</strong>
             </p>
             {discount.discountAmount > 0 && (
-              <p className="text-xs text-muted">Subtotal {formatMoney(subtotal)}</p>
+              <p className="text-xs text-muted">
+                {t('common.subtotal')} {formatMoney(subtotal)}
+              </p>
             )}
 
-            <div className="mt-3.5 grid grid-cols-2 gap-2" role="group" aria-label="Medio de pago">
+            <div className="mt-3.5 grid grid-cols-2 gap-2" role="group" aria-label={t('charge.paymentMethod')}>
               {methods.map((item) => (
                 <button
                   key={item.id}
@@ -243,14 +249,14 @@ export function ChargeDialog({ onClose }: { onClose: () => void }) {
                   className={chip(activeMethod === item.id, 'min-h-11.5 rounded-xl font-bold')}
                   onClick={() => setMethod(item.id)}
                 >
-                  {item.label}
+                  {getPaymentLabel(item.id, t)}
                 </button>
               ))}
             </div>
             {activeMethod === 'efectivo' && (
               <div className="mt-3.5 flex flex-col gap-3">
                 <label className="flex flex-col gap-1.5 text-[13px] text-muted">
-                  Monto recibido
+                  {t('charge.amountReceived')}
                   <input
                     value={received}
                     onChange={(event) => setReceived(event.target.value.replace(/\D/g, ''))}
@@ -269,7 +275,9 @@ export function ChargeDialog({ onClose }: { onClose: () => void }) {
                       className={chip(received === String(amount))}
                       onClick={() => setReceived(String(amount))}
                     >
-                      {amount === payable ? `Exacto ${formatMoney(amount)}` : formatMoney(amount)}
+                      {amount === payable
+                        ? t('charge.exact', { money: formatMoney(amount) })
+                        : formatMoney(amount)}
                     </button>
                   ))}
                 </div>
@@ -280,7 +288,7 @@ export function ChargeDialog({ onClose }: { onClose: () => void }) {
                       difference >= 0 ? 'bg-brand-soft text-brand-dark' : 'bg-danger-soft text-danger',
                     )}
                   >
-                    <span>{difference >= 0 ? 'Vuelto' : 'Falta'}</span>
+                    <span>{difference >= 0 ? t('charge.change') : t('charge.missing')}</span>
                     <strong className="text-[28px] tabular-nums">{formatMoney(Math.abs(difference))}</strong>
                   </p>
                 )}
@@ -293,14 +301,14 @@ export function ChargeDialog({ onClose }: { onClose: () => void }) {
             )}
             <div className="mt-4 flex items-center gap-2.5">
               <button type="button" className={btnGhost()} disabled={busy} onClick={onClose}>
-                Volver
+                {t('common.back')}
               </button>
               <button
                 type="submit"
                 className={btnPrimary('min-h-12 flex-1')}
                 disabled={!cashReady || !pinReady || busy || overMax}
               >
-                {busy ? 'Cobrando…' : `Cobrar ${formatMoney(payable)}`}
+                {busy ? t('charge.charging') : t('pos.chargeAmount', { money: formatMoney(payable) })}
               </button>
             </div>
           </form>

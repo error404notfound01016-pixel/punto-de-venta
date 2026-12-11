@@ -4,6 +4,7 @@ import { fetchSettings, savePosSettings } from './lib/api'
 import { brandMark, DEFAULT_SETTINGS, normalizeSettings, type PosSettings } from './lib/settings'
 import { isSupabaseConfigured } from './lib/supabase'
 import { applyTheme } from './lib/theme'
+import { setActiveTimeZone } from './lib/timezone'
 import { SettingsContext, type SettingsStatus, type SettingsValue } from './settings-context'
 
 export function SettingsProvider({ children }: { children: ReactNode }) {
@@ -18,6 +19,10 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     applyTheme(settings.theme)
   }, [settings.theme])
+
+  useEffect(() => {
+    setActiveTimeZone(settings.timezone)
+  }, [settings.timezone])
 
   const refresh = useCallback(async () => {
     if (!isSupabaseConfigured) {

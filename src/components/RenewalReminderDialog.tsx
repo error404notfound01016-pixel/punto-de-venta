@@ -1,6 +1,6 @@
 import { useState } from 'react'
+import { useT } from '../i18n-context'
 import { createMercadoPagoCheckout, formatProPriceLabel } from '../lib/billing'
-import { subscriptionReminderMessage } from '../lib/entitlements'
 import { btnGhost, btnPrimary, panel } from '../lib/ui'
 
 type RenewalReminderDialogProps = {
@@ -13,6 +13,23 @@ type RenewalReminderDialogProps = {
   onLogout?: () => void
 }
 
+function reminderMessage(
+  t: (key: string, params?: Record<string, string | number>) => string,
+  daysLeft: number,
+  kind: 'trial' | 'subscription',
+): string {
+  if (kind === 'trial') {
+    if (daysLeft < 0) return t('billing.trialEndsToday')
+    if (daysLeft === 0) return t('billing.trialEnds0')
+    if (daysLeft === 1) return t('billing.trialEnds1')
+    return t('billing.trialEndsN', { n: daysLeft })
+  }
+  if (daysLeft < 0) return t('billing.subEndsPast')
+  if (daysLeft === 0) return t('billing.subEnds0')
+  if (daysLeft === 1) return t('billing.subEnds1')
+  return t('billing.subEndsN', { n: daysLeft })
+}
+
 export function RenewalReminderDialog({
   daysLeft,
   kind = 'subscription',
@@ -21,6 +38,7 @@ export function RenewalReminderDialog({
   onRenew,
   onLogout,
 }: RenewalReminderDialogProps) {
+  const t = useT()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const isTrial = kind === 'trial'
@@ -42,7 +60,7 @@ export function RenewalReminderDialog({
       }
       window.location.assign(result.checkoutUrl)
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'No se pudo iniciar el pago')
+      setError(err instanceof Error ? err.message : t('billing.payMp'))
     } finally {
       setBusy(false)
     }
@@ -55,24 +73,20 @@ export function RenewalReminderDialog({
           <h2 className="text-lg font-bold tracking-tight">
             {locked
               ? isTrial
-                ? 'Prueba finalizada'
-                : 'Suscripción vencida'
+                ? t('billing.trialEnded')
+                : t('billing.subExpired')
               : isTrial
-                ? 'Tu prueba termina pronto'
-                : 'Renovación Pro'}
+                ? t('billing.trialEnding')
+                : t('billing.renewPro')}
           </h2>
-          <p className="mt-1 text-sm text-muted">{subscriptionReminderMessage(daysLeft, kind)}</p>
+          <p className="mt-1 text-sm text-muted">{reminderMessage(t, daysLeft, kind)}</p>
         </div>
 
         <p className="text-sm text-muted">
-          {locked
-            ? 'Para seguir usando el local tenés que activar Pro. Mientras tanto no podés cobrar.'
-            : isTrial
-              ? 'Suscribite ahora para no perder el acceso cuando termine la prueba.'
-              : 'Renová ahora para no perder el acceso al local.'}
+          {locked ? t('billing.lockedHelp') : isTrial ? t('billing.trialSoonHelp') : t('billing.renewHelp')}
         </p>
         <p className="text-sm text-muted">
-          <strong className="text-ink">Pro</strong> · {formatProPriceLabel()}
+          <strong className="text-ink">Pro</strong> · {formatProPriceLabel(t)}
         </p>
 
         {error && (
@@ -89,11 +103,11 @@ export function RenewalReminderDialog({
               disabled={busy}
               onClick={() => onLogout?.()}
             >
-              Cerrar sesión
+              {t('billing.logout')}
             </button>
           ) : (
             <button type="button" className={btnGhost('flex-1')} disabled={busy} onClick={onClose}>
-              Más tarde
+              {t('common.later')}
             </button>
           )}
           <button
@@ -102,7 +116,11 @@ export function RenewalReminderDialog({
             disabled={busy}
             onClick={() => void startRenew()}
           >
-            {busy ? 'Redirigiendo…' : locked || isTrial ? 'Suscribirme con Mercado Pago' : 'Renovar con Mercado Pago'}
+            {busy
+              ? t('billing.redirecting')
+              : locked || isTrial
+                ? t('billing.subscribeMp')
+                : t('billing.renewMp')}
           </button>
         </div>
       </div>

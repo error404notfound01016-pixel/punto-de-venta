@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useT } from '../i18n-context'
 import { createMercadoPagoCheckout, formatProPriceLabel } from '../lib/billing'
 import { btnGhost, btnPrimary, panel } from '../lib/ui'
 import { useEntitlements } from '../use-entitlements'
@@ -8,6 +9,7 @@ type SubscribeDialogProps = {
 }
 
 export function SubscribeDialog({ onClose }: SubscribeDialogProps) {
+  const t = useT()
   const entitlements = useEntitlements()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -30,35 +32,38 @@ export function SubscribeDialog({ onClose }: SubscribeDialogProps) {
       }
       window.location.assign(result.checkoutUrl)
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'No se pudo iniciar el pago')
+      setError(err instanceof Error ? err.message : t('billing.payMp'))
     } finally {
       setBusy(false)
     }
   }
 
+  const trialHelp =
+    entitlements.isTrial && entitlements.trialDaysLeft != null
+      ? entitlements.trialDaysLeft === 0
+        ? t('billing.trialEnds0')
+        : entitlements.trialDaysLeft === 1
+          ? t('billing.trialEnds1')
+          : t('billing.trialEndsN', { n: entitlements.trialDaysLeft })
+      : t('billing.trialSoonHelp')
+
   return (
     <div className="fixed inset-0 z-50 grid place-items-center bg-ink/45 p-4" role="dialog" aria-modal="true">
       <div className={panel('flex w-full max-w-[420px] flex-col gap-4 p-5')}>
         <div>
-          <h2 className="text-lg font-bold tracking-tight">Pasá a Pro</h2>
-          <p className="mt-1 text-sm text-muted">
-            {entitlements.isTrial && entitlements.trialDaysLeft != null
-              ? entitlements.trialDaysLeft === 0
-                ? 'Tu prueba termina hoy. Suscribite para no perder inventario, auditoría y exportes.'
-                : `Te quedan ${entitlements.trialDaysLeft} día${entitlements.trialDaysLeft === 1 ? '' : 's'} de prueba.`
-              : 'Durante la prueba tenés Pro completo. Suscribite para no perder el acceso al vencer.'}
-          </p>
+          <h2 className="text-lg font-bold tracking-tight">{t('billing.passToPro')}</h2>
+          <p className="mt-1 text-sm text-muted">{trialHelp}</p>
         </div>
 
         <ul className="rounded-2xl border border-line bg-paper px-3.5 py-3 text-sm text-ink">
-          <li className="py-1">Usuarios ilimitados</li>
-          <li className="border-t border-line py-1">Inventario físico</li>
-          <li className="border-t border-line py-1">Auditoría</li>
-          <li className="border-t border-line py-1">Exportes CSV / Excel / PDF</li>
+          <li className="py-1">{t('billing.unlimitedUsers')}</li>
+          <li className="border-t border-line py-1">{t('billing.physicalInventory')}</li>
+          <li className="border-t border-line py-1">{t('billing.audit')}</li>
+          <li className="border-t border-line py-1">{t('billing.exports')}</li>
         </ul>
 
         <p className="text-sm text-muted">
-          <strong className="text-ink">Pro</strong> · {formatProPriceLabel()}
+          <strong className="text-ink">Pro</strong> · {formatProPriceLabel(t)}
         </p>
 
         {error && (
@@ -74,7 +79,7 @@ export function SubscribeDialog({ onClose }: SubscribeDialogProps) {
 
         <div className="flex gap-2">
           <button type="button" className={btnGhost('flex-1')} disabled={busy} onClick={onClose}>
-            {info ? 'Cerrar' : 'Ahora no'}
+            {info ? t('common.close') : t('common.notNow')}
           </button>
           {!info && (
             <button
@@ -83,7 +88,7 @@ export function SubscribeDialog({ onClose }: SubscribeDialogProps) {
               disabled={busy}
               onClick={() => void startCheckout()}
             >
-              {busy ? 'Redirigiendo…' : 'Pagar con Mercado Pago'}
+              {busy ? t('billing.redirecting') : t('billing.payMp')}
             </button>
           )}
         </div>

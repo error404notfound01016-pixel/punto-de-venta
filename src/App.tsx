@@ -3,10 +3,14 @@ import { useAuth } from './auth-context'
 import { AuthProvider } from './auth-provider'
 import { ChangePinDialog } from './components/ChangePinDialog'
 import { CloseShiftDialog } from './components/CloseShiftDialog'
+import { ChartsView } from './components/ChartsView'
 import { DaySummaryView } from './components/DaySummaryView'
 import { LandingPage } from './components/LandingPage'
+import { LanguageSelect } from './components/LanguageSelect'
 import { LoginScreen } from './components/LoginScreen'
 import { PoweredByNiva } from './components/PoweredByNiva'
+import { I18nProvider } from './i18n-provider'
+import { useI18n, useT } from './i18n-context'
 import { OpenShiftDialog } from './components/OpenShiftDialog'
 import { PosView } from './components/PosView'
 import { ProductsView } from './components/ProductsView'
@@ -39,6 +43,7 @@ import { useEntitlements } from './use-entitlements'
 type Screen =
   | 'caja'
   | 'hoy'
+  | 'graficos'
   | 'reportes'
   | 'auditoria'
   | 'productos'
@@ -47,20 +52,23 @@ type Screen =
   | 'turnos'
   | 'config'
 
-const NAV: { id: Exclude<Screen, 'config' | 'hoy' | 'reportes' | 'inventario'>; label: string }[] = [
-  { id: 'caja', label: 'Caja' },
-  { id: 'productos', label: 'Productos' },
-  { id: 'ventas', label: 'Ventas' },
-  { id: 'turnos', label: 'Turnos' },
+const NAV_IDS: Exclude<Screen, 'config' | 'hoy' | 'graficos' | 'reportes' | 'inventario'>[] = [
+  'caja',
+  'productos',
+  'ventas',
+  'turnos',
 ]
 
 function Shell() {
   const auth = useAuth()
+  const t = useT()
+  const { lang } = useI18n()
   const canAccess = useCanAccess()
   const entitlements = useEntitlements()
   const store = useStore()
   const shift = useShift()
   const { status: settingsStatus, settings, brandInitial } = useSettings()
+  const navItems = NAV_IDS.map((id) => ({ id, label: t(`nav.${id}`) }))
   const [screen, setScreen] = useState<Screen>('caja')
   const [opening, setOpening] = useState(false)
   const [closing, setClosing] = useState(false)
@@ -69,7 +77,20 @@ function Shell() {
   const [renewalOpen, setRenewalOpen] = useState(false)
   // "Más tarde" solo vale en esta sesión: al volver a loguear se muestra de nuevo.
   const [renewalDismissed, setRenewalDismissed] = useState(false)
-  const [billingReturnNotice, setBillingReturnNotice] = useState<string | null>(null)
+  type BillingReturnStatus = 'confirming' | 'pending' | 'confirmed' | 'failed'
+  const [billingReturn, setBillingReturn] = useState<
+    { status: BillingReturnStatus; message?: string } | null
+  >(null)
+  const billingReturnNotice =
+    billingReturn == null
+      ? null
+      : billingReturn.status === 'confirming'
+        ? t('billing.confirmPay')
+        : billingReturn.status === 'confirmed'
+          ? t('billing.payConfirmed')
+          : billingReturn.status === 'pending'
+            ? t('billing.payPending')
+            : (billingReturn.message ?? t('billing.confirmFailed'))
   const refreshAuth = auth.refresh
 
   const cashShiftsEnabled = settings.cashShiftsEnabled
@@ -93,7 +114,8 @@ function Shell() {
     Boolean(auth.business?.id) &&
     (accessExpired || ((subscriptionDueSoon || trialDueSoon) && !renewalDismissed))
   const shellReady = store.status === 'ready' && settingsStatus === 'ready'
-  const reportsActive = screen === 'hoy' || screen === 'reportes' || screen === 'auditoria'
+  const reportsActive =
+    screen === 'hoy' || screen === 'graficos' || screen === 'reportes' || screen === 'auditoria'
   const proChipAlert = accessExpired || subscriptionEndsToday
   const renewalKind = entitlements.isTrial || (accessExpired && !entitlements.subscriptionEndsAt)
     ? 'trial'
@@ -103,14 +125,13 @@ function Shell() {
     : renewalKind === 'trial'
       ? (trialDaysLeft ?? 0)
       : (subscriptionDaysLeft ?? 0)
-  const proChipTitle =
-    entitlements.isTrial
-      ? trialDaysLeft == null
-        ? 'Prueba Pro'
-        : trialDaysLeft === 0
-          ? 'La prueba termina hoy'
-          : `Prueba · ${trialDaysLeft}d`
-      : (subscriptionEndsSummary(entitlements.subscriptionEndsAt, formatDate) ?? 'Plan Pro')
+  const proChipTitle = entitlements.isTrial
+    ? trialDaysLeft == null
+      ? t('nav.trialPro')
+      : trialDaysLeft === 0
+        ? t('nav.trialEndsToday')
+        : t('nav.trialDays', { n: trialDaysLeft })
+    : (subscriptionEndsSummary(entitlements.subscriptionEndsAt, formatDate, t) ?? t('nav.planPro'))
 
   useEffect(() => {
     if (!shellReady) return
@@ -124,7 +145,7 @@ function Shell() {
     if (!isReturn) return
 
     let cancelled = false
-    setBillingReturnNotice('Estamos confirmando el pago con Mercado Pago…')
+    setBillingReturn({ status: 'confirming' })
     setRenewalOpen(false)
 
     const clearReturnParams = () => {
@@ -148,7 +169,10 @@ function Shell() {
         const synced = await syncMercadoPagoSubscription(preapprovalId)
         if (cancelled) return
         if (!synced.ok) {
-          setBillingReturnNotice(synced.error ?? 'No se pudo confirmar el pago')
+          setBillingReturn({
+            status: 'failed',
+            message: synced.error ?? t('billing.confirmFailed'),
+          })
         }
       }
 
@@ -167,13 +191,11 @@ function Shell() {
       clearReturnParams()
       setRenewalDismissed(true)
       setRenewalOpen(false)
-      setBillingReturnNotice((current) =>
-        current?.startsWith('Pago confirmado')
-          ? current
-          : 'Si ya pagaste, la activación puede tardar unos segundos. Revisá Configuración → Plan.',
+      setBillingReturn((current) =>
+        current?.status === 'confirmed' ? current : { status: 'pending' },
       )
       window.setTimeout(() => {
-        if (!cancelled) setBillingReturnNotice(null)
+        if (!cancelled) setBillingReturn(null)
       }, 8000)
     }
 
@@ -181,17 +203,17 @@ function Shell() {
     return () => {
       cancelled = true
     }
-  }, [shellReady, refreshAuth])
+  }, [shellReady, refreshAuth, t])
 
   useEffect(() => {
-    if (!billingReturnNotice?.startsWith('Estamos confirmando')) return
+    if (billingReturn?.status !== 'confirming') return
     if (!entitlements.isPro || accessExpired) return
     setRenewalOpen(false)
     setRenewalDismissed(true)
-    setBillingReturnNotice('Pago confirmado. Ya tenés Pro.')
-    const timeoutId = window.setTimeout(() => setBillingReturnNotice(null), 5000)
+    setBillingReturn({ status: 'confirmed' })
+    const timeoutId = window.setTimeout(() => setBillingReturn(null), 5000)
     return () => window.clearTimeout(timeoutId)
-  }, [billingReturnNotice, entitlements.isPro, accessExpired])
+  }, [billingReturn?.status, entitlements.isPro, accessExpired])
 
   useEffect(() => {
     if (screen === 'caja' && !canAccess('caja')) {
@@ -210,7 +232,10 @@ function Shell() {
     if (screen === 'productos' && !canAccess('productos')) setScreen(canAccess('caja') ? 'caja' : 'ventas')
     if (screen === 'inventario' && !canAccess('inventario')) setScreen(canAccess('caja') ? 'caja' : 'ventas')
     if (screen === 'ventas' && !canAccess('ventas')) setScreen(canAccess('caja') ? 'caja' : 'productos')
-    if ((screen === 'hoy' || screen === 'reportes') && !canAccess('reportes')) {
+    if (
+      (screen === 'hoy' || screen === 'graficos' || screen === 'reportes') &&
+      !canAccess('reportes')
+    ) {
       setScreen(canAccess('caja') ? 'caja' : 'ventas')
     }
     if (screen === 'auditoria' && !canAudit) {
@@ -234,7 +259,7 @@ function Shell() {
     )
   }
 
-  const visibleNav = NAV.filter((item) => {
+  const visibleNav = navItems.filter((item) => {
     if (item.id === 'caja') return canAccess('caja')
     if (item.id === 'productos') return canAccess('productos')
     if (item.id === 'ventas') return canAccess('ventas')
@@ -256,9 +281,9 @@ function Shell() {
             <strong className="truncate text-base tracking-tight">{settings.businessName}</strong>
             <span className="truncate text-xs text-cream/70">
               {store.busy
-                ? 'Guardando…'
+                ? t('common.saving')
                 : auth.staff
-                  ? `${auth.staff.name} · ${roleLabel(auth.staff.role)}${
+                  ? `${auth.staff.name} · ${roleLabel(auth.staff.role, lang)}${
                       auth.business ? ` · ${auth.business.code}` : ''
                     }`
                   : settings.tagline}
@@ -268,20 +293,20 @@ function Shell() {
             <button
               type="button"
               className="shrink-0 rounded-full border border-cream/15 bg-white/5 px-2.5 py-1 text-[11px] font-medium tracking-wide text-cream/70 transition-colors hover:bg-white/10 hover:text-cream"
-              title={accessExpired ? 'Suscribite para seguir usando el local' : 'Ver planes y suscribirse'}
+              title={accessExpired ? t('nav.subscribeHint') : t('nav.viewPlans')}
               onClick={() => {
                 if (accessExpired) setRenewalOpen(true)
                 else setSubscribing(true)
               }}
             >
               {accessExpired
-                ? 'Vencido'
+                ? t('nav.expired')
                 : entitlements.isTrial
                   ? trialDaysLeft == null
-                    ? 'Prueba'
+                    ? t('nav.trial')
                     : trialDaysLeft === 0
-                      ? 'Prueba · hoy'
-                      : `Prueba · ${trialDaysLeft}d`
+                      ? t('nav.trialToday')
+                      : t('nav.trialDays', { n: trialDaysLeft })
                   : entitlements.statusLabel}
             </button>
           ) : proChipAlert ? (
@@ -289,14 +314,10 @@ function Shell() {
               type="button"
               className="relative shrink-0 rounded-full border border-cream/15 bg-white/5 px-2.5 py-1 text-[11px] font-medium tracking-wide text-cream/70 transition-colors hover:bg-white/10 hover:text-cream"
               title={proChipTitle}
-              aria-label={
-                accessExpired
-                  ? 'Suscripción Pro vencida. Abrir renovación'
-                  : 'Suscripción Pro vence hoy. Abrir renovación'
-              }
+              aria-label={accessExpired ? t('nav.expiredAria') : t('nav.dueTodayAria')}
               onClick={() => setRenewalOpen(true)}
             >
-              Pro
+              {t('nav.pro')}
               <span
                 className="pointer-events-none absolute -top-1 -right-1 grid size-3.5 place-items-center rounded-full bg-red-600 text-[9px] font-bold leading-none text-white"
                 aria-hidden="true"
@@ -309,11 +330,11 @@ function Shell() {
               className="shrink-0 rounded-full border border-cream/15 bg-white/5 px-2.5 py-1 text-[11px] font-medium tracking-wide text-cream/70"
               title={proChipTitle}
             >
-              Pro
+              {t('nav.pro')}
             </span>
           )}
         </div>
-        <nav className="flex flex-wrap items-center gap-1 rounded-full bg-black/20 p-1" aria-label="Secciones">
+        <nav className="flex flex-wrap items-center gap-1 rounded-full bg-black/20 p-1" aria-label={t('nav.sections')}>
           {visibleNav
             .filter((item) => item.id !== 'turnos')
             .map((item) => (
@@ -328,7 +349,12 @@ function Shell() {
             <ReportsMenu
               active={reportsActive}
               current={
-                screen === 'hoy' || screen === 'reportes' || screen === 'auditoria' ? screen : null
+                screen === 'hoy' ||
+                screen === 'graficos' ||
+                screen === 'reportes' ||
+                screen === 'auditoria'
+                  ? screen
+                  : null
               }
               showAudit={canAudit}
               onSelect={setScreen}
@@ -336,7 +362,7 @@ function Shell() {
           )}
           {canInventario && (
             <NavButton
-              label="Inventario"
+              label={t('nav.inventario')}
               current={screen === 'inventario'}
               onClick={() => setScreen('inventario')}
             />
@@ -359,9 +385,9 @@ function Shell() {
               className="rounded-xl bg-brand/30 px-3 py-2 text-sm font-semibold text-cream transition-colors hover:bg-brand/40"
               disabled={shift.busy}
               onClick={() => setClosing(true)}
-              title="Cerrar caja"
+              title={t('nav.closeShift')}
             >
-              Caja {formatMoney(shift.current.expectedCash)}
+              {t('nav.shiftCash', { money: formatMoney(shift.current.expectedCash) })}
             </button>
           ) : (
             <button
@@ -370,12 +396,13 @@ function Shell() {
               disabled={shift.busy || shift.status === 'loading'}
               onClick={() => setOpening(true)}
             >
-              Abrir caja
+              {t('nav.openShift')}
             </button>
           ))}
         {canAccess('config') && (
           <SettingsGearButton active={screen === 'config'} onClick={() => setScreen('config')} />
         )}
+        <LanguageSelect tone="onDark" className="shrink-0" />
         {auth.staff?.role === 'cajero' && (
           <button
             type="button"
@@ -383,7 +410,7 @@ function Shell() {
             disabled={auth.busy}
             onClick={() => setChangingPin(true)}
           >
-            Mi contraseña
+            {t('nav.myPassword')}
           </button>
         )}
         <button
@@ -392,7 +419,7 @@ function Shell() {
           disabled={auth.busy}
           onClick={() => void auth.logout()}
         >
-          Salir
+          {t('nav.logout')}
         </button>
       </header>
       {billingReturnNotice && (
@@ -406,10 +433,10 @@ function Shell() {
       {(store.isOffline || store.pendingCount > 0) && (
         <div className="flex flex-wrap items-center gap-2 border-b border-amber/30 bg-amber-soft px-4 py-2 text-sm text-amber">
           <span className="min-w-0 flex-1">
-            {store.isOffline ? 'Sin conexión' : 'Conexión restablecida'}
+            {store.isOffline ? t('offline.offline') : t('offline.online')}
             {store.pendingCount > 0
-              ? ` · ${store.pendingCount} venta${store.pendingCount === 1 ? '' : 's'} pendiente${store.pendingCount === 1 ? '' : 's'} de sincronizar`
-              : ' · trabajando con catálogo en caché'}
+              ? t('offline.pendingSales', { n: store.pendingCount })
+              : t('offline.cachedCatalog')}
           </span>
           {store.pendingCount > 0 && (
             <button
@@ -418,7 +445,7 @@ function Shell() {
               disabled={store.syncingPending || store.busy}
               onClick={() => void store.syncPending()}
             >
-              {store.syncingPending ? 'Sincronizando…' : 'Sincronizar ahora'}
+              {store.syncingPending ? t('offline.syncing') : t('offline.syncNow')}
             </button>
           )}
         </div>
@@ -430,6 +457,7 @@ function Shell() {
           />
         )}
         {screen === 'hoy' && canAccess('reportes') && <DaySummaryView />}
+        {screen === 'graficos' && canAccess('reportes') && <ChartsView />}
         {screen === 'reportes' && canAccess('reportes') && <ReportsView />}
         {screen === 'auditoria' && canAudit && <AuditView />}
         {screen === 'productos' && canAccess('productos') && <ProductsView />}
@@ -507,6 +535,10 @@ function AuthenticatedApp() {
   )
 }
 
+function AuthGateLoading() {
+  return <LoadingScreen />
+}
+
 function AuthGate() {
   const auth = useAuth()
   const [publicRoute, setPublicRoute] = useState<PublicRoute>(() => parsePublicRoute())
@@ -522,7 +554,7 @@ function AuthGate() {
   }
 
   if (auth.status === 'loading') {
-    return <LoadingScreen label="Cargando…" />
+    return <AuthGateLoading />
   }
 
   if (auth.status === 'needs-login') {
@@ -549,10 +581,21 @@ function AuthGate() {
   return <AuthenticatedApp />
 }
 
+function AppI18n({ children }: { children: React.ReactNode }) {
+  const auth = useAuth()
+  return (
+    <I18nProvider sessionLanguage={auth.status === 'ready' ? auth.staff?.uiLanguage : null}>
+      {children}
+    </I18nProvider>
+  )
+}
+
 export default function App() {
   return (
     <AuthProvider>
-      <AuthGate />
+      <AppI18n>
+        <AuthGate />
+      </AppI18n>
     </AuthProvider>
   )
 }

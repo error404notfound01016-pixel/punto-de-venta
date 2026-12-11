@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useI18n, useT } from '../i18n-context'
 import { Receipt } from './Receipt'
 import { VoidSaleDialog } from './VoidSaleDialog'
 import { formatDateTime, formatMoney, isToday, itemCountLabel, paymentLabel, ticketNumber } from '../lib/format'
@@ -10,6 +11,8 @@ import { useStore } from '../store-context'
 import { useCanAccess } from '../use-can-access'
 
 export function SalesView() {
+  const t = useT()
+  const { lang } = useI18n()
   const { sales } = useStore()
   const canAccess = useCanAccess()
   const { refresh: refreshShift } = useShift()
@@ -28,30 +31,32 @@ export function SalesView() {
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3">
       <div>
-        <h1 className="text-xl font-bold tracking-tight">Ventas</h1>
-        <p className="text-sm text-muted">Tickets cobrados en este mostrador.</p>
+        <h1 className="text-xl font-bold tracking-tight">{t('sales.title')}</h1>
+        <p className="text-sm text-muted">{t('sales.help')}</p>
       </div>
 
       <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
         <p className={panel('px-3.5 py-3')}>
-          <span className="block text-[13px] text-muted">Tickets de hoy</span>
+          <span className="block text-[13px] text-muted">{t('sales.ticketsToday')}</span>
           <strong className="mt-0.5 block text-2xl tabular-nums">{today.length}</strong>
           {voidedToday > 0 && (
-            <span className="text-xs text-muted">{voidedToday} anulado{voidedToday === 1 ? '' : 's'}</span>
+            <span className="text-xs text-muted">
+              {t('sales.voidedCount', { n: voidedToday, plural: voidedToday === 1 ? '' : 's' })}
+            </span>
           )}
         </p>
         <p className={panel('px-3.5 py-3')}>
-          <span className="block text-[13px] text-muted">Artículos</span>
+          <span className="block text-[13px] text-muted">{t('sales.items')}</span>
           <strong className="mt-0.5 block text-2xl tabular-nums">{todayItems}</strong>
         </p>
         <p className={panel('px-3.5 py-3')}>
-          <span className="block text-[13px] text-muted">Total de hoy</span>
+          <span className="block text-[13px] text-muted">{t('sales.totalToday')}</span>
           <strong className="mt-0.5 block text-2xl tabular-nums">{formatMoney(todayTotal)}</strong>
         </p>
       </div>
 
       {ordered.length === 0 ? (
-        <p className="px-2 py-6 text-muted">Cuando cobres un ticket, va a aparecer acá.</p>
+        <p className="px-2 py-6 text-muted">{t('sales.empty')}</p>
       ) : (
         <div className="grid min-h-0 flex-1 grid-cols-1 items-start gap-4 md:grid-cols-[minmax(0,1fr)_400px]">
           <ul className="flex flex-col gap-2 overflow-auto">
@@ -74,24 +79,27 @@ export function SalesView() {
                     )}
                   >
                     <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                      <strong>Ticket {ticketNumber(sale.number)}</strong>
+                      <strong>{t('sales.ticket', { n: ticketNumber(sale.number) })}</strong>
                       <small className="text-xs text-muted">
-                        {formatDateTime(sale.createdAt)} · {paymentLabel(sale.paymentMethod)} ·{' '}
-                        {itemCountLabel(sale.items.reduce((sum, item) => sum + item.quantity, 0))}
+                        {formatDateTime(sale.createdAt)} · {paymentLabel(sale.paymentMethod, lang)} ·{' '}
+                        {itemCountLabel(
+                          sale.items.reduce((sum, item) => sum + item.quantity, 0),
+                          lang,
+                        )}
                       </small>
                     </span>
                     {voided ? (
                       <span className="rounded-full bg-danger-soft px-2 py-1 text-xs font-bold whitespace-nowrap text-danger">
-                        Anulado
+                        {t('sales.voided')}
                       </span>
                     ) : pending ? (
                       <span className="rounded-full bg-amber-soft px-2 py-1 text-xs font-bold whitespace-nowrap text-amber">
-                        Offline
+                        {t('common.offline')}
                       </span>
                     ) : (
                       isToday(sale.createdAt) && (
                         <span className="rounded-full bg-paper px-2 py-1 text-xs font-bold whitespace-nowrap text-muted">
-                          Hoy
+                          {t('common.today')}
                         </span>
                       )
                     )}
@@ -109,18 +117,19 @@ export function SalesView() {
                 <Receipt sale={selected} />
                 {selected.syncStatus === 'pending' && selected.syncError && (
                   <p className="rounded-[10px] bg-danger-soft px-2.5 py-2 text-sm text-danger" role="alert">
-                    Sync: {selected.syncError}
+                    {t('common.syncPrefix')}
+                    {selected.syncError}
                   </p>
                 )}
                 <div className="no-print flex flex-wrap gap-2">
                   <button type="button" className={btnGhost()} onClick={() => printReceipt()}>
-                    Imprimir ticket
+                    {t('sales.print')}
                   </button>
                   {canAccess('anularVentas') &&
                     selected.status !== 'voided' &&
                     selected.syncStatus !== 'pending' && (
                     <button type="button" className={btnDanger()} onClick={() => setVoiding(true)}>
-                      Anular / devolver
+                      {t('sales.voidReturn')}
                     </button>
                   )}
                 </div>

@@ -1,12 +1,17 @@
 import { useEffect, useId, useState, type FormEvent } from 'react'
+import { useT } from '../i18n-context'
 import { formatDateTime } from '../lib/format'
-import { STOCK_MOVEMENT_KINDS, stockMovementKindLabel, type StockMovement, type StockMovementKind } from '../lib/stock'
+import { STOCK_MOVEMENT_KINDS, type StockMovement, type StockMovementKind } from '../lib/stock'
 import { fetchStockMovements } from '../lib/stock-api'
 import { useEscape, useScrollLock } from '../lib/useDialog'
 import { cn } from '../lib/cn'
 import { btnGhost, btnPrimary, chip, fieldInput, fieldLabel } from '../lib/ui'
 import { useStore } from '../store-context'
 import type { Product } from '../types'
+
+function kindLabelKey(kind: StockMovementKind): string {
+  return kind === 'entrada' ? 'stock.entry' : 'stock.waste'
+}
 
 export function AdjustStockDialog({
   product,
@@ -15,6 +20,7 @@ export function AdjustStockDialog({
   product: Product
   onClose: () => void
 }) {
+  const t = useT()
   const titleId = useId()
   const { adjustStock, busy, products } = useStore()
   const current = products.find((item) => item.id === product.id) ?? product
@@ -37,7 +43,7 @@ export function AdjustStockDialog({
         setHistoryError(null)
       })
       .catch((err: unknown) => {
-        setHistoryError(err instanceof Error ? err.message : 'No se pudo cargar el historial')
+        setHistoryError(err instanceof Error ? err.message : t('adjustStock.historyLoadFailed'))
       })
       .finally(() => setHistoryLoading(false))
   }
@@ -53,7 +59,7 @@ export function AdjustStockDialog({
       })
       .catch((err: unknown) => {
         if (cancelled) return
-        setHistoryError(err instanceof Error ? err.message : 'No se pudo cargar el historial')
+        setHistoryError(err instanceof Error ? err.message : t('adjustStock.historyLoadFailed'))
       })
       .finally(() => {
         if (!cancelled) setHistoryLoading(false)
@@ -75,15 +81,15 @@ export function AdjustStockDialog({
     event.preventDefault()
     if (busy) return
     if (qty == null || !Number.isInteger(qty) || qty <= 0) {
-      setError('La cantidad tiene que ser un entero mayor a 0')
+      setError(t('adjustStock.qtyInvalid'))
       return
     }
     if (kind === 'merma' && reason.trim().length < 3) {
-      setError('Ingresá un motivo de al menos 3 caracteres')
+      setError(t('voidSale.reasonShort'))
       return
     }
     if (kind === 'merma' && qty > current.stock) {
-      setError(`No alcanza el stock (hay ${current.stock})`)
+      setError(t('adjustStock.notEnoughStock', { stock: current.stock }))
       return
     }
     setError(null)
@@ -114,17 +120,17 @@ export function AdjustStockDialog({
       >
         <form className="flex min-h-0 flex-1 flex-col overflow-auto p-5" onSubmit={submit}>
           <h2 id={titleId} className="text-xl font-bold tracking-tight">
-            Ajustar stock
+            {t('adjustStock.title')}
           </h2>
           <p className="mt-1 text-sm text-muted">
             <strong className="text-ink">{current.name}</strong>
             <span className="mx-1">·</span>
             {current.barcode}
             <span className="mx-1">·</span>
-            Stock actual: <strong className="tabular-nums text-ink">{current.stock}</strong>
+            {t('adjustStock.current')} <strong className="tabular-nums text-ink">{current.stock}</strong>
           </p>
 
-          <div className="mt-4 grid grid-cols-2 gap-2" role="group" aria-label="Tipo de ajuste">
+          <div className="mt-4 grid grid-cols-2 gap-2" role="group" aria-label={t('adjustStock.type')}>
             {STOCK_MOVEMENT_KINDS.map((item) => (
               <button
                 key={item.id}
@@ -133,13 +139,13 @@ export function AdjustStockDialog({
                 className={chip(kind === item.id, 'min-h-11 rounded-xl font-bold')}
                 onClick={() => setKind(item.id)}
               >
-                {item.label}
+                {t(kindLabelKey(item.id))}
               </button>
             ))}
           </div>
 
           <label className={fieldLabel('mt-3.5')}>
-            Cantidad
+            {t('adjustStock.qty')}
             <input
               value={quantity}
               onChange={(event) => setQuantity(event.target.value.replace(/\D/g, ''))}
@@ -151,14 +157,16 @@ export function AdjustStockDialog({
           </label>
 
           <label className={fieldLabel('mt-3')}>
-            Motivo{kind === 'merma' ? '' : ' (opcional)'}
+            {t('adjustStock.reasonOptional')}
             <input
               value={reason}
               onChange={(event) => setReason(event.target.value)}
               maxLength={200}
               className={fieldInput()}
               placeholder={
-                kind === 'merma' ? 'Ej: rotura / vencido / consumo interno' : 'Ej: remito 124 / reposición'
+                kind === 'merma'
+                  ? t('adjustStock.reasonPlaceholderWaste')
+                  : t('adjustStock.reasonPlaceholderEntry')
               }
             />
           </label>
@@ -170,7 +178,7 @@ export function AdjustStockDialog({
                 projected < 0 ? 'bg-danger-soft text-danger' : 'bg-brand-soft text-brand-dark',
               )}
             >
-              <span>Stock después</span>
+              <span>{t('adjustStock.after')}</span>
               <strong className="text-[28px] tabular-nums">{projected}</strong>
             </p>
           )}
@@ -183,23 +191,27 @@ export function AdjustStockDialog({
 
           <div className="mt-4 flex gap-2">
             <button type="button" className={btnGhost()} disabled={busy} onClick={onClose}>
-              Cerrar
+              {t('common.close')}
             </button>
             <button type="submit" className={btnPrimary('min-h-12 flex-1')} disabled={busy}>
-              {busy ? 'Guardando…' : kind === 'entrada' ? 'Registrar entrada' : 'Registrar merma'}
+              {busy
+                ? t('common.saving')
+                : kind === 'entrada'
+                  ? t('adjustStock.registerEntry')
+                  : t('adjustStock.registerWaste')}
             </button>
           </div>
 
           <div className="mt-5 border-t border-line pt-4">
-            <h3 className="text-sm font-bold tracking-tight">Historial reciente</h3>
+            <h3 className="text-sm font-bold tracking-tight">{t('adjustStock.history')}</h3>
             {historyLoading ? (
-              <p className="mt-2 text-sm text-muted">Cargando…</p>
+              <p className="mt-2 text-sm text-muted">{t('common.loading')}</p>
             ) : historyError ? (
               <p className="mt-2 rounded-[10px] bg-danger-soft px-2.5 py-2 text-sm text-danger" role="alert">
                 {historyError}
               </p>
             ) : movements.length === 0 ? (
-              <p className="mt-2 text-sm text-muted">Todavía no hay movimientos de este producto.</p>
+              <p className="mt-2 text-sm text-muted">{t('adjustStock.historyEmpty')}</p>
             ) : (
               <ul className="mt-2 flex flex-col gap-2">
                 {movements.map((row) => (
@@ -209,7 +221,10 @@ export function AdjustStockDialog({
                   >
                     <div className="flex items-baseline justify-between gap-2">
                       <strong>
-                        {stockMovementKindLabel(row.kind, row.source)} · {row.quantity}
+                        {row.source === 'inventario'
+                          ? t('stock.inventory')
+                          : t(kindLabelKey(row.kind))}{' '}
+                        · {row.quantity}
                       </strong>
                       <span className="tabular-nums text-muted">
                         {row.stockBefore} → {row.stockAfter}

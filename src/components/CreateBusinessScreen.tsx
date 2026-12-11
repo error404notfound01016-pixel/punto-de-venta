@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { useAuth } from '../auth-context'
+import { useT } from '../i18n-context'
 import {
   isValidBusinessCode,
   isValidEmail,
@@ -18,6 +19,7 @@ type CreateBusinessScreenProps = {
 
 export function CreateBusinessScreen({ onCancel }: CreateBusinessScreenProps) {
   const { createBusiness, busy, error: authError } = useAuth()
+  const t = useT()
   const [code, setCode] = useState('')
   const [businessName, setBusinessName] = useState('')
   const [adminName, setAdminName] = useState('')
@@ -31,30 +33,30 @@ export function CreateBusinessScreen({ onCancel }: CreateBusinessScreenProps) {
     if (busy) return
     const normalizedCode = normalizeBusinessCodeInput(code)
     if (!isValidBusinessCode(normalizedCode)) {
-      setError('El código tiene que tener entre 3 y 16 letras o números')
+      setError(t('login.invalidCode'))
       return
     }
     const trimmedBiz = businessName.trim()
     if (!trimmedBiz) {
-      setError('Ingresá el nombre del negocio')
+      setError(t('createBusiness.needName'))
       return
     }
     const trimmedAdmin = adminName.trim()
     if (!trimmedAdmin) {
-      setError('Ingresá tu nombre')
+      setError(t('createBusiness.needAdminName'))
       return
     }
     const normalizedEmail = normalizeEmailInput(email)
     if (normalizedEmail && !isValidEmail(normalizedEmail)) {
-      setError('Ingresá un email válido')
+      setError(t('createBusiness.emailInvalid'))
       return
     }
     if (!isValidPin(pin)) {
-      setError('La contraseña tiene que tener entre 4 y 32 caracteres, sin espacios')
+      setError(t('login.passwordHint'))
       return
     }
     if (pin !== pinConfirm) {
-      setError('Las contraseñas no coinciden')
+      setError(t('createBusiness.pinMismatch'))
       return
     }
     setError(null)
@@ -65,7 +67,7 @@ export function CreateBusinessScreen({ onCancel }: CreateBusinessScreenProps) {
       pin,
       email: normalizedEmail || undefined,
     }).catch((err: unknown) => {
-      setError(err instanceof Error ? err.message : 'No se pudo crear el negocio')
+      setError(err instanceof Error ? err.message : t('createBusiness.failed'))
     })
   }
 
@@ -75,15 +77,12 @@ export function CreateBusinessScreen({ onCancel }: CreateBusinessScreenProps) {
       <form className={panel('flex w-full max-w-[440px] flex-col gap-4 p-6')} onSubmit={submit}>
         <div>
           <p className="font-display text-2xl font-bold tracking-tight text-brand">{APP_NAME}</p>
-          <h1 className="mt-3 text-2xl font-bold tracking-tight">Crear negocio</h1>
-          <p className="mt-1 text-sm text-muted">
-            Elegí un código único, el nombre del local y el administrador con contraseña (4 a 32
-            caracteres). El email es opcional y sirve para recuperarla.
-          </p>
+          <h1 className="mt-3 text-2xl font-bold tracking-tight">{t('createBusiness.title')}</h1>
+          <p className="mt-1 text-sm text-muted">{t('createBusiness.help')}</p>
         </div>
 
         <label className={fieldLabel()}>
-          Código
+          {t('login.code')}
           <input
             value={code}
             onChange={(event) => setCode(normalizeBusinessCodeInput(event.target.value))}
@@ -97,7 +96,7 @@ export function CreateBusinessScreen({ onCancel }: CreateBusinessScreenProps) {
         </label>
 
         <label className={fieldLabel()}>
-          Nombre del negocio
+          {t('createBusiness.businessName')}
           <input
             value={businessName}
             onChange={(event) => setBusinessName(event.target.value)}
@@ -107,7 +106,7 @@ export function CreateBusinessScreen({ onCancel }: CreateBusinessScreenProps) {
         </label>
 
         <label className={fieldLabel()}>
-          Tu nombre (admin)
+          {t('createBusiness.adminName')}
           <input
             value={adminName}
             onChange={(event) => setAdminName(event.target.value)}
@@ -117,7 +116,7 @@ export function CreateBusinessScreen({ onCancel }: CreateBusinessScreenProps) {
         </label>
 
         <label className={fieldLabel()}>
-          Email (opcional)
+          {t('createBusiness.emailOptional')}
           <input
             type="email"
             value={email}
@@ -125,13 +124,13 @@ export function CreateBusinessScreen({ onCancel }: CreateBusinessScreenProps) {
             autoComplete="email"
             inputMode="email"
             maxLength={160}
-            placeholder="para recuperar la contraseña"
+            placeholder={t('createBusiness.emailHelp')}
             className={fieldInput()}
           />
         </label>
 
         <label className={fieldLabel()}>
-          Contraseña
+          {t('createBusiness.password')}
           <input
             type="password"
             value={pin}
@@ -143,7 +142,7 @@ export function CreateBusinessScreen({ onCancel }: CreateBusinessScreenProps) {
         </label>
 
         <label className={fieldLabel()}>
-          Repetir contraseña
+          {t('createBusiness.repeatPassword')}
           <input
             type="password"
             value={pinConfirm}
@@ -163,11 +162,11 @@ export function CreateBusinessScreen({ onCancel }: CreateBusinessScreenProps) {
         <div className="flex gap-2">
           {onCancel && (
             <button type="button" className={btnGhost('flex-1')} disabled={busy} onClick={onCancel}>
-              Volver
+              {t('common.back')}
             </button>
           )}
           <button type="submit" className={btnPrimary('flex-1 min-h-12')} disabled={busy}>
-            {busy ? 'Creando…' : 'Crear y entrar'}
+            {busy ? t('createBusiness.creating') : t('createBusiness.createEnter')}
           </button>
         </div>
       </form>

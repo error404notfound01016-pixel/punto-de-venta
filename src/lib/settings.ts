@@ -71,7 +71,6 @@ export type PosSettings = {
   theme: ThemeColors
 }
 
-/** Valor por defecto persistido (español). En UI usar `localizeReceiptFooter`. */
 export const DEFAULT_RECEIPT_FOOTER = 'Comprobante interno, no fiscal'
 
 export const DEFAULT_SETTINGS: PosSettings = {
@@ -99,16 +98,6 @@ export const DEFAULT_SETTINGS: PosSettings = {
 
 export const SCAN_TOAST_MS_MIN = 500
 export const SCAN_TOAST_MS_MAX = 15000
-
-/** Si el pie es el default de DB (o vacío), muestra la traducción del idioma actual. */
-export function localizeReceiptFooter(
-  value: string | null | undefined,
-  t: (key: string, params?: Record<string, string | number>) => string,
-): string {
-  const trimmed = (value ?? '').trim()
-  if (!trimmed || trimmed === DEFAULT_RECEIPT_FOOTER) return t('receipt.defaultFooter')
-  return trimmed
-}
 
 export function normalizeScanToastMs(raw: unknown): number {
   const value =

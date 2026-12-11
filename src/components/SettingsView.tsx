@@ -18,7 +18,6 @@ import { formatDate } from '../lib/format'
 import {
   CASHIER_PERMISSION_FIELDS,
   DEFAULT_RECEIPT_FOOTER,
-  localizeReceiptFooter,
   normalizeCategoryName,
   type CashierPermissions,
   type PosSettings,
@@ -437,14 +436,10 @@ export function SettingsView() {
               <label className={fieldLabel()}>
                 {t('settings.receiptFooter')}
                 <input
-                  value={
-                    draft.receiptFooter === DEFAULT_RECEIPT_FOOTER
-                      ? localizeReceiptFooter(draft.receiptFooter, t)
-                      : draft.receiptFooter
-                  }
+                  value={draft.receiptFooter}
                   onChange={(event) => patchDraft({ receiptFooter: event.target.value })}
                   maxLength={120}
-                  placeholder={t('receipt.defaultFooter')}
+                  placeholder={DEFAULT_RECEIPT_FOOTER}
                   className={fieldInput()}
                 />
               </label>

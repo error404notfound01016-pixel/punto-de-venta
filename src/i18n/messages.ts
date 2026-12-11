@@ -323,7 +323,6 @@ export const es: MessageTree = {
     change: 'Vuelto:',
     voided: 'Ticket anulado',
     reason: 'Motivo: ',
-    defaultFooter: 'Comprobante interno, no fiscal',
   },
   voidSale: {
     title: 'Anular ticket {n}',
@@ -1119,7 +1118,6 @@ export const en: MessageTree = {
     change: 'Change:',
     voided: 'Ticket voided',
     reason: 'Reason: ',
-    defaultFooter: 'Internal receipt, non-fiscal',
   },
   voidSale: {
     title: 'Void ticket {n}',

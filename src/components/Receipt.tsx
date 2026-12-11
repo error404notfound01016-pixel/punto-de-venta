@@ -1,6 +1,5 @@
 import { useI18n, useT } from '../i18n-context'
 import { formatDateTime, formatMoney, itemCountLabel, ticketNumber } from '../lib/format'
-import { localizeReceiptFooter } from '../lib/settings'
 import { useSettings } from '../settings-context'
 import { getPaymentLabel, type Sale } from '../types'
 
@@ -102,9 +101,7 @@ export function Receipt({ sale }: { sale: Sale }) {
           )}
         </div>
       )}
-      <p className="mt-3 text-center text-xs text-muted">
-        {localizeReceiptFooter(settings.receiptFooter, t)}
-      </p>
+      <p className="mt-3 text-center text-xs text-muted">{settings.receiptFooter}</p>
     </article>
   )
 }

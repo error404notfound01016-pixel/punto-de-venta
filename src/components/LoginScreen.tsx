@@ -19,14 +19,14 @@ import { btnGhost, btnPrimary, chip, fieldInput, fieldLabel, panel } from '../li
 import { CreateBusinessScreen } from './CreateBusinessScreen'
 import { PoweredByNiva } from './PoweredByNiva'
 
-type Step = 'code' | 'user' | 'pin' | 'create'
+type Step = 'code' | 'staff' | 'create'
 
 type LoginScreenProps = {
   onBackToLanding?: () => void
 }
 
 export function LoginScreen({ onBackToLanding }: LoginScreenProps) {
-  const { login, busy, error: authError, refresh } = useAuth()
+  const { login, busy, error: authError } = useAuth()
   const [step, setStep] = useState<Step>(() => (wantsCreateBusiness() ? 'create' : 'code'))
   const [codeInput, setCodeInput] = useState(() => loadRememberedBusinessCode())
   const [business, setBusiness] = useState<BusinessInfo | null>(null)
@@ -42,7 +42,7 @@ export function LoginScreen({ onBackToLanding }: LoginScreenProps) {
   pinRefValue.current = pin
 
   useEffect(() => {
-    if (step !== 'pin' || loadingList || !selectedId) return
+    if (step !== 'staff' || loadingList || !selectedId) return
     pinRef.current?.focus()
   }, [step, loadingList, selectedId])
 
@@ -64,7 +64,6 @@ export function LoginScreen({ onBackToLanding }: LoginScreenProps) {
 
   const admins = staffList.filter((item) => item.role === 'admin')
   const selected = staffList.find((item) => item.id === selectedId) ?? null
-  const selectedIsAdmin = selected?.role === 'admin'
 
   const submitCode = async (event?: FormEvent) => {
     event?.preventDefault()
@@ -90,7 +89,7 @@ export function LoginScreen({ onBackToLanding }: LoginScreenProps) {
       setStaffList(list)
       setSelectedId(list[0]?.id ?? null)
       setPin('')
-      setStep('user')
+      setStep('staff')
       if (list.length === 0) {
         setError('Este negocio no tiene usuarios activos')
       }
@@ -139,18 +138,18 @@ export function LoginScreen({ onBackToLanding }: LoginScreenProps) {
       const adminList = list.filter((item) => item.role === 'admin')
       if (adminList.length === 0) {
         setError('Este negocio no tiene un administrador activo')
-        setStep('user')
+        setStep('staff')
         return
       }
       if (adminList.length === 1) {
         setSelectedId(adminList[0].id)
-        setStep('pin')
+        setStep('staff')
         setLoadingList(false)
         await sendPinReset(adminList[0].id, resolved.code)
         return
       }
       setSelectedId(adminList[0]?.id ?? null)
-      setStep('user')
+      setStep('staff')
       setInfo('Elegí el administrador y tocá “Olvidé mi contraseña” para enviarte una nueva.')
     } catch (err) {
       setError(err instanceof Error ? err.message : 'No se pudo recuperar la contraseña')
@@ -168,7 +167,6 @@ export function LoginScreen({ onBackToLanding }: LoginScreenProps) {
     }
     if (selected?.id !== target.id) {
       setSelectedId(target.id)
-      setStep('pin')
     }
     const confirmed = window.confirm(
       'Te vamos a enviar una contraseña nueva al email del administrador. La actual deja de servir. ¿Continuar?',
@@ -299,14 +297,8 @@ export function LoginScreen({ onBackToLanding }: LoginScreenProps) {
             {business?.code ?? 'Negocio'}
             {business?.name ? ` · ${business.name}` : ''}
           </p>
-          <h1 className="mt-1 text-2xl font-bold tracking-tight">
-            {step === 'pin' ? 'Ingresar contraseña' : 'Elegí tu usuario'}
-          </h1>
-          <p className="mt-1 text-sm text-muted">
-            {step === 'pin'
-              ? 'Letras, números o símbolos (4 a 32 caracteres).'
-              : 'Después vas a ingresar tu contraseña.'}
-          </p>
+          <h1 className="mt-1 text-2xl font-bold tracking-tight">Iniciar sesión</h1>
+          <p className="mt-1 text-sm text-muted">Elegí tu usuario e ingresá la contraseña.</p>
         </div>
 
         {loadingList ? (
@@ -324,7 +316,6 @@ export function LoginScreen({ onBackToLanding }: LoginScreenProps) {
                   setPin('')
                   setError(null)
                   setInfo(null)
-                  setStep('pin')
                   window.requestAnimationFrame(() => pinRef.current?.focus())
                 }}
               >
@@ -335,28 +326,26 @@ export function LoginScreen({ onBackToLanding }: LoginScreenProps) {
           </div>
         )}
 
-        {step === 'pin' && (
-          <label className={fieldLabel()}>
-            Contraseña
-            <input
-              ref={pinRef}
-              type="password"
-              autoComplete="current-password"
-              value={pin}
-              maxLength={32}
-              disabled={busy}
-              onChange={(event) => applyPin(event.target.value)}
-              onKeyDown={(event) => {
-                if (event.key === 'Enter') {
-                  event.preventDefault()
-                  void submitPin()
-                }
-              }}
-              className={fieldInput()}
-              aria-label="Contraseña"
-            />
-          </label>
-        )}
+        <label className={fieldLabel()}>
+          Contraseña
+          <input
+            ref={pinRef}
+            type="password"
+            autoComplete="current-password"
+            value={pin}
+            maxLength={32}
+            disabled={busy || loadingList || !selected}
+            onChange={(event) => applyPin(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter') {
+                event.preventDefault()
+                void submitPin()
+              }
+            }}
+            className={fieldInput()}
+            aria-label="Contraseña"
+          />
+        </label>
 
         {info && (
           <p className="rounded-[10px] bg-brand/10 px-2.5 py-2 text-ink" role="status">
@@ -370,11 +359,11 @@ export function LoginScreen({ onBackToLanding }: LoginScreenProps) {
           </p>
         )}
 
-        {(step === 'pin' ? selectedIsAdmin : admins.length > 0) && (
+        {admins.length > 0 && (
           <button
             type="button"
             className={btnGhost()}
-            disabled={busy || resettingPin || (step === 'pin' && !selectedIsAdmin)}
+            disabled={busy || resettingPin}
             onClick={() => void forgotPinForSelected()}
           >
             {resettingPin ? 'Enviando…' : 'Olvidé mi contraseña'}
@@ -385,20 +374,14 @@ export function LoginScreen({ onBackToLanding }: LoginScreenProps) {
           <button type="button" className={btnGhost('flex-1')} disabled={busy} onClick={goBackToCode}>
             Cambiar código
           </button>
-          {step === 'pin' ? (
-            <button
-              type="button"
-              className={btnPrimary('flex-1 min-h-12')}
-              disabled={busy || !selected || !isValidPin(pin)}
-              onClick={() => void submitPin()}
-            >
-              {busy ? 'Entrando…' : 'Entrar'}
-            </button>
-          ) : (
-            <button type="button" className={btnGhost('flex-1')} disabled={busy} onClick={() => void refresh()}>
-              Actualizar
-            </button>
-          )}
+          <button
+            type="button"
+            className={btnPrimary('flex-1 min-h-12')}
+            disabled={busy || loadingList || !selected || !isValidPin(pin)}
+            onClick={() => void submitPin()}
+          >
+            {busy ? 'Entrando…' : 'Entrar'}
+          </button>
         </div>
       </div>
     </div>
